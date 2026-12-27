@@ -10,7 +10,7 @@ Pesa 1,2 MB, funciona desde Android 5 y está pensado para las pantallas baratas
 
 ## Descargar
 
-1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti/raw/main/descargas/Ralenti.apk)** (versión 1.9.2, 1,2 MB).
+1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.9.2, 1,2 MB).
 2. Cópialo a un USB y ábrelo desde el explorador de archivos de la pantalla.
 3. Sigue la [guía de instalación](docs/instalar.md).
 

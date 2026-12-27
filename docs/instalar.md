@@ -4,7 +4,7 @@ Son unos minutos y se hace una vez. Hazlo con el coche parado.
 
 ## Instalar
 
-1. Baja [Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti/raw/main/descargas/Ralenti.apk), cópialo a un USB y conéctalo a la pantalla.
+1. Baja [Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk), cópialo a un USB y conéctalo a la pantalla.
 2. Abre el explorador de archivos, entra en el USB y toca el archivo.
 3. Si Android avisa, permite instalar apps de origen desconocido.
 4. Abre Ralentí.
