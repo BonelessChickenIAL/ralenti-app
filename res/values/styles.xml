@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="base">#0D1316</color>
+    <style name="Ralenti" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/base</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:colorPrimaryDark">@color/base</item>
+        <item name="android:navigationBarColor">@color/base</item>
+        <item name="android:statusBarColor">@color/base</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

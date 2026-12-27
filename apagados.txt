@@ -1,0 +1,2 @@
+# Servicios que Ralentí debe dejar de usar, un servidor por línea (por ejemplo: nominatim.openstreetmap.org).
+# La app lee este archivo cada tres días. Vacío = todos encendidos. No quites esta cabecera.

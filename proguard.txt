@@ -1,0 +1,10 @@
+-injars build/cls
+-injars libs/bctls.jar(!META-INF/**,!module-info.class)
+-injars libs/bcutil.jar(!META-INF/**,!module-info.class)
+-injars libs/bcprov.jar(!META-INF/**,!module-info.class)
+-outjars build/app.jar
+-dontwarn
+-dontnote
+-dontoptimize
+-keepattributes InnerClasses,EnclosingMethod,Signature,Exceptions
+-keep class es.ralenti.** { *; }

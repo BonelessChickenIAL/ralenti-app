@@ -1,0 +1,9 @@
+# La firma no se publica nunca
+*.jks
+*.keystore
+*.p12
+# Lo que sale al compilar
+build/
+*.apk
+!descargas/Ralenti.apk
+*.idsig
