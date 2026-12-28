@@ -46,8 +46,8 @@ public final class MusicView extends Pane {
     private void tall(Canvas c, Model m) {
         float art = Math.min(w, h - 252);
         cover(c, m, 0, 0, w, art);
-        source(c, m, 14, 14, w - (m.fm > 0 ? 84 : 28));
-        star(c, m, w - 38, 38);
+        source(c, m, 14, 14, w - (m.fm > 0 || m.canTunes ? 84 : 28));
+        if (m.fm > 0) star(c, m, w - 38, 38); else tunes(c, m, w - 38, 38);
         float y = art + 34;
         boolean idle = !m.active;
         boolean ask = idle && m.blind;
@@ -66,8 +66,9 @@ public final class MusicView extends Pane {
         float art = Math.min(h, w * 0.4f);
         cover(c, m, 0, 0, art, h);
         float x = art + 28, ww = w - x - 24, y = Math.max(96, h * 0.36f);
-        source(c, m, x - 10, 14, ww + 10);
+        source(c, m, x - 10, 14, ww + (m.canTunes ? -46 : 10));
         star(c, m, art - 38, 38);
+        tunes(c, m, w - 38, 38);
         boolean idle = !m.active;
         boolean ask = idle && m.blind;
         if (ask) hit(A.ALLOW, null, x - 10, y - 24, ww + 20, 80);
@@ -83,6 +84,14 @@ public final class MusicView extends Pane {
         dot(c, x, y, 24, isPressed(A.FM_STAR, null) ? 0xE6303A40 : 0xB3101619);
         if (m.fmFav) solid(c, Icons.STAR, x, y, 23, 0xFFFFC65C); else icon(c, Icons.STAR, x, y, 23, W);
         hit(A.FM_STAR, null, x - 34, y - 34, 68, 68);
+    }
+
+    /** Buscar canciones y listas sin salir de aquí. */
+    private void tunes(Canvas c, Model m, float x, float y) {
+        if (!m.canTunes) return;
+        dot(c, x, y, 24, isPressed(A.TUNES, null) ? 0xE6303A40 : 0xB3101619);
+        icon(c, Icons.SEARCH, x, y, 23, W);
+        hit(A.TUNES, null, x - 34, y - 34, 68, 68);
     }
 
     private void cover(Canvas c, Model m, float x, float y, float ww, float hh) {

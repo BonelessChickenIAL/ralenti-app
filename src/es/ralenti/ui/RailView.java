@@ -34,6 +34,7 @@ public final class RailView extends Pane {
                 int s = m.bt == Model.BT_ON ? t.good : m.bt == Model.BT_SEARCH ? t.warn : 0;
                 if (s != 0) { dot(c, cx + 14, cy - 22, 8, t.bg); dot(c, cx + 14, cy - 22, 5.5f, s); }
             }
+            if (ids[i] == A.SETTINGS && m.fresh) { dot(c, cx + 14, cy - 22, 8, t.bg); dot(c, cx + 14, cy - 22, 5.5f, t.accent); }
             if (side) hit(ids[i], null, 0, cy - step / 2, w, step); else hit(ids[i], null, cx - step / 2, 0, step, h);
         }
     }

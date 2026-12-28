@@ -260,7 +260,7 @@ public final class Hub implements MediaSessionManager.OnActiveSessionsChangedLis
     }
 
     private void source(String key, boolean playing) {
-        if (!playing || key.equals(srcKey) && !key.equals("radio")) return;
+        if (!playing) return;
         srcKey = key;
         out.onSource(key);
     }

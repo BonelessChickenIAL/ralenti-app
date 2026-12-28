@@ -5,5 +5,5 @@
 # Lo que sale al compilar
 build/
 *.apk
-!descargas/Ralenti.apk
+!descargas/*.apk
 *.idsig

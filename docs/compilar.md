@@ -25,10 +25,10 @@ Java sin bibliotecas de interfaz: cada panel es una vista que se dibuja entera. 
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/es/ralenti` | `Controller` une todo; `Http` y `Tls` son la red |
+| `src/es/ralenti` | `Controller` une todo; `Http` y `Tls` son la red; `Tunes` busca música y `Updater` actualiza |
 | `…/ui` | Los paneles: música, mapa, barra lateral y listas |
 | `…/map` | Mapa vectorial, mapa guardado, rutas y tráfico |
-| `…/media` | Reproductor, control de otras apps, radio por internet (`Radio`) y FM (`Fm`) |
+| `…/media` | Reproductor, control de otras apps, radio por internet (`Radio`), FM (`Fm`) y YouTube Music (`Ytm`, `YtPlay`, `YtLib`) |
 | `…/car` | GPS e indicaciones, Bluetooth, apps de la pantalla y consumo (`CarBox`) |
 | `assets` | Letra, certificados y pueblos de España |
 
@@ -45,3 +45,13 @@ En `Fm.java`, cada familia es una clase `Tuner` con las mismas órdenes: leer la
 ## Colaborar
 
 Los avisos de fallos y las propuestas son bienvenidos en [Issues](../../../issues). Prueba siempre con el coche parado.
+
+## Publicar una versión
+
+1. Sube `versionCode` y `versionName` en `AndroidManifest.xml` y compila con tu firma.
+2. Ejecuta `./publicar.py Ralenti.apk "Qué cambia" --destino .`
+3. Sube en un solo commit `version.json` y los dos archivos de `descargas/`.
+
+El botón Actualizar lee `version.json` y baja el APK que lleva la versión en el nombre. Ese archivo no se cambia nunca una vez publicado. Antes de instalar comprueba el tamaño, el SHA-256, que la versión sea mayor y que la firma sea la misma.
+
+Si haces tu propia versión, cambia `REPO` en `Http.java` y pon tu firma en `firma.txt`. Con `REPO` vacío, el botón no sale.

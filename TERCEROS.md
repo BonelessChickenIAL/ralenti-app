@@ -30,6 +30,7 @@ Son gratuitos y sin garantía. Algunos los mantienen voluntarios.
 | [CartoCiudad](https://www.cartociudad.es), IGN/CNIG | Rutas de reserva en España | CC BY 4.0 |
 | [Photon](https://photon.komoot.io) | Buscador | Uso razonable |
 | [Nominatim](https://nominatim.org) | Buscador de reserva, solo al pulsar Buscar | [Normas de uso](https://operations.osmfoundation.org/policies/nominatim/) |
+| YouTube Music | Buscador de música. No es una API pública: puede cambiar o dejar de funcionar | [Condiciones de YouTube](https://www.youtube.com/t/terms) |
 | [DGT](https://nap.dgt.es), Punto de Acceso Nacional | Tráfico | CC BY |
 | [radio-browser.info](https://www.radio-browser.info) | Lista de emisoras | Dominio público |
 

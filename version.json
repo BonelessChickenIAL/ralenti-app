@@ -1,0 +1,9 @@
+{
+ "code": 14,
+ "name": "1.10",
+ "sha256": "7d38a609c14b5cbc36b4ea9afd00a52bb277a3ab5c5134b4865291873af2b454",
+ "size": 1271700,
+ "minSdk": 21,
+ "apk": "descargas/Ralenti-1.10.apk",
+ "notes": "Busca música de YouTube desde Ralentí y actualiza con un botón"
+}

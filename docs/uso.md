@@ -21,6 +21,22 @@ Para repartir el espacio, arrastra la raya que hay entre la música y el mapa. U
 - **Sin internet:** Ralentí se queda en la última app, parada, y sigue sola cuando haya conexión. No cambia a otra cosa.
 - **Mi música:** copia archivos MP3 en un USB o en la carpeta Music.
 
+### Buscar en YouTube Music
+
+![Buscador de música](img/g-buscar.png)
+
+1. Toca la **lupa** del panel de música.
+2. Escribe una canción, un artista o una lista. También puedes tocar una sugerencia.
+3. Toca un resultado y suena. Ralentí vuelve al mapa.
+
+- **Todo, Canciones, Listas y Álbumes** filtran lo que sale.
+- **La estrella** guarda una canción o una lista. Tus favoritas salen al abrir el buscador.
+- **Tus listas de YouTube Music** aparecen también si usas Morphe 2.4.0 o posterior con el parche «Android Auto third-party apps», que viene activado. Si no, solo se encuentran las públicas.
+- Al elegir una canción, después sigue sonando música parecida.
+- Hace falta tener YouTube Music instalado y con la sesión iniciada.
+
+Si YouTube Music no responde a la primera, se abre su pantalla unos segundos y Ralentí vuelve sola. En **Ajustes → Tapar YouTube Music al abrirse** puedes evitar ver ese salto. **Antes de usarlo en marcha,** ponlo con el coche parado y comprueba que la cámara de marcha atrás sigue saliendo.
+
 La radio FM tiene [su propia página](radio-fm.md).
 
 ## Rutas
@@ -63,6 +79,16 @@ Para tener internet, enciende la zona Wi-Fi del móvil y conecta la pantalla una
 
 Con el motor en marcha, toca **Consumo** y luego **Leer el consumo**. Solo funciona en pantallas con el programa `com.ts.MainUI` que además compartan los datos del coche.
 
+## Actualizar
+
+![Botón Actualizar](img/g-actualizar.png)
+
+En **Ajustes**, toca **Actualizar Ralentí**. Si hay una versión nueva, la baja, la comprueba y Android te pide que toques **Instalar**. Ralentí se cierra y se vuelve a abrir, con todo como estaba.
+
+La primera vez, Android 8 y posteriores piden permiso para que Ralentí instale apps: actívalo y vuelve atrás. El toque en **Instalar** es cosa de Android y no se puede quitar.
+
+Un punto en **Ajustes** avisa de que hay versión nueva. No se instala nada si no lo tocas tú.
+
 ## Si algo no va
 
 | Qué pasa | Qué hacer |
@@ -70,6 +96,8 @@ Con el motor en marcha, toca **Consumo** y luego **Leer el consumo**. Solo funci
 | «Falta un permiso» | Toca el aviso y activa Ralentí en la lista. |
 | No calcula la ruta | Toca **Probar la conexión** en la misma ficha. Te dice qué servicio falla. |
 | Todo falla aunque hay internet | Mira la fecha de la pantalla. Si está mal, ponla en automático. |
+| El buscador de música pide ir más despacio | Google frena las búsquedas muy seguidas. Espera un minuto. |
+| El buscador de música dice que YouTube Music ha cambiado | Toca **Actualizar Ralentí** en Ajustes. |
 | «Buscando GPS…» no se quita | Sal a cielo abierto y espera un par de minutos. |
 | No hay voz | Instala las voces en español en los ajustes de síntesis de voz de Android. |
 | Vuelve el menú antiguo | Repite el paso **Pantalla de inicio**. |
@@ -80,4 +108,5 @@ Si no se arregla, abre un [issue](../../../issues) con una foto de **Ajustes →
 ## Lo que no hace
 
 - No muestra radares ni límites de velocidad.
+- No enseña lo que hay dentro de una lista antes de ponerla.
 - No descarga música de Spotify ni de YouTube Music.

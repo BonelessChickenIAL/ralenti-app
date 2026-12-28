@@ -42,6 +42,8 @@ import es.ralenti.media.Fm;
 import es.ralenti.media.Hub;
 import es.ralenti.media.Player;
 import es.ralenti.media.Radio;
+import es.ralenti.media.YtPlay;
+import es.ralenti.media.Ytm;
 import es.ralenti.ui.A;
 import es.ralenti.ui.Host;
 import es.ralenti.ui.Icons;
@@ -51,7 +53,7 @@ import es.ralenti.ui.Row;
 import es.ralenti.ui.Theme;
 
 /** El cerebro: une pantalla, música, móvil y mapa. Vive mientras viva la app. */
-public final class Controller implements Host, Player.Listener, Hub.Listener, Radio.Listener, PhoneLink.Listener, Guide.Listener, CarBox.Listener {
+public final class Controller implements Host, Player.Listener, Hub.Listener, Radio.Listener, PhoneLink.Listener, Guide.Listener, CarBox.Listener, Tunes.Out, YtPlay.Out, Updater.Listener {
     private final Context c;
     public final Prefs prefs;
     private final Model m = new Model();
@@ -61,6 +63,9 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private final PhoneLink link;
     private final Guide guide;
     private final CarBox car;
+    private final Tunes tunes;
+    private final YtPlay yt;
+    private final Updater updater;
     private TileStore tiles;
     private MainActivity ui;
     private boolean visible, booted;
@@ -79,6 +84,10 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         guide = new Guide(c, prefs, m, this);
         car = new CarBox(c, this);
         car.open();
+        tunes = new Tunes(c, m, prefs, this);
+        yt = new YtPlay(c, this);
+        updater = new Updater(c, prefs, this);
+        m.fresh = updater.state == Updater.AVAILABLE;
         m.fuel.unit = prefs.s("fuelUnit", "auto");
         m.voice = prefs.b("voice", true);
         Http.off(prefs.s("off", ""));
@@ -89,10 +98,13 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             if (prefs.s("lastSource", "").equals("local") && Apps.installed(c, Apps.ytm(c))) prefs.set("lastSource", "app:" + Apps.ytm(c));
         }
         m.net = link.net;
+        m.canTunes = Apps.installed(c, Apps.ytm(c));
         Theme.set(night());
         clock();
         hub.refresh();
         scanApps();
+        // Si al abrirse ya hay red no llega ningún aviso: hay que mirar qué quedó a medias.
+        if (m.net) App.ui.postDelayed(new Runnable() { public void run() { tiles(); resume(); } }, 20000);
     }
 
     @Override public Model model() { return m; }
@@ -127,6 +139,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
 
     public void visible(boolean v) {
         visible = v;
+        yt.front(v);
         if (v) {
             returning = false;
             guide.gps(true);
@@ -135,6 +148,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             clock();
             App.ui.removeCallbacks(tick);
             App.ui.postDelayed(tick, 1000);
+            updater.resume();
+            if (Http.REPO.length() > 0) updater.look();
             if (m.stage == Model.PAGE) rebuild();
             fuel();
             show();
@@ -157,6 +172,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
                 player.savePos();
             }
             if (++beat % 4 == 0) link.look();
+            if (beat % 30 == 0 && m.net && Http.REPO.length() > 0) updater.look();         // él mismo decide si toca
             mapNote();
             traffic(false);
             App.ui.postDelayed(this, 1000);
@@ -203,6 +219,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void rail() { if (ui != null) ui.rail.invalidate(); }
 
     private void stage(int s, int tab) {
+        if (s != Model.SEARCH && m.tunes) tunes.close();
         m.stage = s;
         m.tab = tab;
         if (ui != null) ui.stage.resetScroll();
@@ -249,6 +266,14 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             case A.MUSIC_BACK: musicBack(); break;
             case A.MUSIC_ROW: musicRow((Row) arg); break;
             case A.MUSIC_SIDE: musicSide((Row) arg); break;
+
+            case A.TUNES: openTunes(); break;
+            case A.HIT: hit((Ytm.Hit) arg); break;
+            case A.HIT_FAV: tunes.favourite((Ytm.Hit) arg); break;
+            case A.HIT_KIND: tunes.kind((Integer) arg); break;
+            case A.HINT: tunes.search((String) arg); break;
+            case A.TYPE: tunes.type(); break;
+            case A.WIPE: tunes.wipe(); break;
 
             case A.SEARCH: openSearch(""); break;
             case A.CENTER: if (ui != null) ui.map.recenter(); break;
@@ -304,7 +329,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             case A.CLOSE: if ("back".equals(arg)) back(); else closeStage(); break;
             case A.ROW: row((Row) arg); break;
             case A.APP: Apps.open(c, String.valueOf(((Row) arg).key)); closeStage(); break;
-            case A.KEY: key(String.valueOf(arg)); break;
+            case A.KEY: if (m.tunes) tunes.key(String.valueOf(arg)); else key(String.valueOf(arg)); break;
             case A.RESULT: result((Place) arg); break;
             case A.MIC: mic(); break;
             default: break;
@@ -393,7 +418,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     /** Al arrancar aún no hay internet: se queda en esa app, parada, y sigue sola en cuanto lo haya. No se cambia a otra cosa. */
     private void hold(String want) {
         String pkg = want.substring(4);
-        heldId = ++starting;
+        heldId = pick();
         held = want;
         blind();
         m.srcName = Apps.label(c, pkg);
@@ -428,7 +453,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     private void play() {
-        starting++;
+        pick();
         car.speakers();
         if (hub.toggle()) { music(); return; }
         String last = prefs.s("lastSource", "");
@@ -438,7 +463,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     private void station(Radio.Station s) {
-        starting++;
+        pick();
         car.speakers();
         pauseOthers();
         prefs.set("station", s.json());
@@ -446,7 +471,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     private void tuneFm(int khz) {
-        starting++;
+        pick();
         m.note = "";
         pauseOthers();
         player.playFm(khz);
@@ -460,9 +485,12 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
 
     private int starting;                   // invalida arranques a medias si la persona elige otra cosa
 
+    private int pick() { if (yt.busy()) yt.cancel(); if (wanted.length() > 0) { wanted = ""; m.note = ""; hub.publish(); } return ++starting; }
+
+
     /** Pone en marcha una fuente: "app:paquete", "radio", "fm", "local" o "phone". */
     private void source(final String key, final boolean auto) {
-        final int id = ++starting;
+        final int id = pick();
         m.note = "";
         if (key.equals("radio")) {
             Radio.Station s = Radio.Station.from(prefs.s("station", ""));
@@ -595,6 +623,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             m.musicTitle = "Música";
             String cur = prefs.s("lastSource", "");
             if (!Hub.allowed(c)) r.add(new Row("allow", "Permitir controlar la música").sub("Hace falta para ver título y carátula").icon(Icons.BELL));
+            if (m.canTunes) r.add(new Row("tunes", "Buscar música").sub("Canciones, listas y álbumes").icon(Icons.SEARCH).side(Icons.CHEV));
             for (String p : Apps.players(c))
                 r.add(new Row("app:" + p, Apps.label(c, p)).bmp(Apps.icon(c, p)).side(Icons.OPEN).on(cur.equals("app:" + p) && m.active)
                         .sub(prefs.s("link:" + p, "").length() > 0 ? "Lista guardada" : ""));
@@ -655,29 +684,30 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
 
     private void musicRow(Row q) {
         if (q.key.equals("radio") || q.key.equals("local")) openList(q.key);
+        else if (q.key.equals("tunes")) openTunes();
         else if (q.key.equals("allow")) notificationAccess();
         else if (q.key.equals("reload")) { radio.load(); fill(); }
         else if (q.key.equals("fm")) { quiet(); Apps.open(c, role(Apps.RADIO)); }
         else if (q.key.equals("fmlist")) openList("fm");
         else if (q.key.equals("fms")) { tuneFm(((Fm.Station) q.arg).khz); now(); }
-        else if (q.key.equals("fmscan")) { starting++; m.note = ""; pauseOthers(); player.scanFm(); }
+        else if (q.key.equals("fmscan")) { pick(); m.note = ""; pauseOthers(); player.scanFm(); }
         else if (q.key.equals("fmstop")) player.fm.stopScan();
         else if (q.key.equals("st")) { station((Radio.Station) q.arg); now(); }
-        else if (q.key.equals("song")) { starting++; car.speakers(); pauseOthers(); player.playLocal(songs, (Integer) q.arg, prefs.b("shuffle", false)); now(); }
-        else if (q.key.equals("shuffle")) { starting++; car.speakers(); pauseOthers(); player.playLocal(songs, 0, true); now(); }
+        else if (q.key.equals("song")) { pick(); car.speakers(); pauseOthers(); player.playLocal(songs, (Integer) q.arg, prefs.b("shuffle", false)); now(); }
+        else if (q.key.equals("shuffle")) { pick(); car.speakers(); pauseOthers(); player.playLocal(songs, 0, true); now(); }
         else { now(); source(q.key, false); }
     }
 
-    private void quiet() { starting++; if (player.playing || player.busy) player.pause(); pauseOthers(); }
+    private void quiet() { pick(); if (player.playing || player.busy) player.pause(); pauseOthers(); }
 
     private void now() { m.musicMode = Model.NOW; list = ""; music(); }
 
     private void musicSide(Row q) {
         if (q.key.equals("st")) { radio.toggleFav((Radio.Station) q.arg); fill(); }
         else if (q.key.equals("fms")) player.fm.toggleFav(((Fm.Station) q.arg).khz);
-        else if (q.key.equals("fmlist")) musicRow(q);
+        else if (q.key.equals("fmlist") || q.key.equals("tunes")) musicRow(q);
         else if (q.key.equals("fm")) musicRow(q);
-        else if (q.key.startsWith("app:")) { starting++; now(); Apps.open(c, q.key.substring(4)); }
+        else if (q.key.startsWith("app:")) { pick(); now(); Apps.open(c, q.key.substring(4)); }
     }
 
     private void music() { if (ui != null) ui.music.invalidate(); }
@@ -693,7 +723,10 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (list.equals("fm") || list.equals("radio")) fill();
     }
 
-    @Override public void onMusic() { music(); }
+    @Override public void onMusic() {
+        if (yt.busy()) yt.session(hub.of(Apps.ytm(c)));
+        if (wanted.length() > 0) coming(); else music();
+    }
 
     @Override public void onSource(String key) { if (!key.equals(prefs.s("lastSource", ""))) prefs.set("lastSource", key); }
 
@@ -733,6 +766,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (radio.all.isEmpty()) radio.load();
         tiles().refreshStale();
         switches();
+        if (Http.REPO.length() > 0) updater.look();
         resume();
         if (held.length() > 0) {
             String h = held;
@@ -1118,6 +1152,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private List<Place> towns = new ArrayList<Place>(), remote = new ArrayList<Place>();
 
     private void openSearch(String hint) {
+        if (m.tunes) tunes.close();
         m.query = "";
         m.searchNote = hint;
         page = "";
@@ -1126,6 +1161,21 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (hint.length() > 0) m.results = new ArrayList<Place>();
         stage(Model.SEARCH, A.MAP);
     }
+
+    private void openTunes() {
+        if (!m.canTunes) return;
+        m.mic = c.getPackageManager().resolveActivity(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0) != null;
+        page = "";
+        searching++;
+        m.musicMode = Model.NOW;
+        list = "";
+        tunes.open();
+        stage(Model.SEARCH, A.MAP);
+    }
+
+    @Override public void redraw(boolean top) { if (ui != null && m.stage == Model.SEARCH) { if (top) ui.stage.resetScroll(); ui.stage.invalidate(); } }
+
+    @Override public boolean online() { return link.online(); }
 
     private void suggestions() {
         List<Place> l = new ArrayList<Place>();
@@ -1228,15 +1278,67 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void mic() {
         if (ui == null) return;
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES").putExtra(RecognizerIntent.EXTRA_PROMPT, "¿A dónde vamos?");
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES").putExtra(RecognizerIntent.EXTRA_PROMPT, m.tunes ? "¿Qué quieres oír?" : "¿A dónde vamos?");
         try { ui.startActivityForResult(i, MainActivity.VOICE); } catch (RuntimeException e) { toast("No hay dictado en esta pantalla"); }
     }
 
     public void spoken(String s) {
+        if (m.tunes) { tunes.search(s); return; }
         if (m.stage != Model.SEARCH) openSearch("");
         m.query = s;
         find(0);
     }
+
+    /** Pone en YouTube Music lo elegido, sin dejar esta pantalla. */
+    private void hit(Ytm.Hit h) {
+        final String pkg = Apps.ytm(c), link = h.link();
+        tunes.played(h);
+        closeStage();
+        if (!Apps.installed(c, pkg)) return;
+        final int id = pick();
+        if (player.playing || player.busy) player.pause();
+        hub.leave();
+        prefs.set("lastSource", "app:" + pkg);
+        blind();
+        car.speakers();
+        wanted = h.title;
+        m.srcName = Apps.label(c, pkg);
+        m.srcIcon = Apps.icon(c, pkg);
+        coming();
+        // Un momento para que el mapa vuelva a estar pintado: es lo que se ve mientras la otra app arranca detrás.
+        App.ui.postDelayed(new Runnable() { public void run() {
+            if (id != starting) return;
+            yt.cover(ui == null || !visible || !prefs.b("cover", false) ? null : ui.snapshot());
+            yt.online(Controller.this.link.online() || Http.recent());
+            yt.play(pkg, hub.of(pkg), link, wanted);
+            coming();
+        } }, 120);
+    }
+
+    private String wanted = "";             // lo que se ha pedido a YouTube Music y aún no suena
+
+    private void coming() {
+        if (wanted.length() == 0) return;
+        m.active = true;
+        m.title = wanted;
+        m.note = "Poniéndola…";
+        m.busy = true;
+        m.dur = 0;             // el tiempo que hay es el de la anterior
+        music();
+    }
+
+    @Override public void playing() { arrived(""); }
+
+    @Override public void failed(String why) { arrived(why); }
+
+    private void arrived(String note) {
+        wanted = "";
+        m.note = note;
+        hub.publish();
+        if (note.length() > 0) { m.note = note; music(); }
+    }
+
+    @Override public void goHome() { returnHome(); }
 
     // ==== apps ====
     private long scanned;
@@ -1253,6 +1355,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
                 for (Apps.Item a : l) r.add(new Row(a.id(), a.label).bmp(a.icon));
                 m.apps = r;
                 m.hasAuto = role(Apps.AUTO) != null;
+                m.canTunes = Apps.installed(c, Apps.ytm(c));
                 externals();
                 fuel();
                 show();
@@ -1348,6 +1451,13 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             if (role(Apps.BLUETOOTH) != null) r.add(new Row("openbt", "Abrir el Bluetooth del coche").sub("El programa que trae la pantalla").icon(Icons.OPEN));
         } else if (page.equals("settings")) {
             m.pageTitle = "Ajustes";
+            if (Http.REPO.length() > 0) {
+                Row q = update();
+                boolean big = q.sub.length() > 62;          // en la fila solo cabe una línea
+                String t = q.sub;
+                r.add(big ? q.sub("Tienes la " + updater.installed()) : q);
+                if (big) r.add(new Row("", t).type(Row.NOTE).on(updater.state == Updater.FAILED));
+            }
             r.add(new Row("", "Al arrancar").type(Row.HEADER));
             r.add(new Row("pickBoot", "Música").icon(Icons.MUSIC).value(sourceName(prefs.s("bootPlay", "last"))));
             r.add(new Row("autoLink", "Conectar con el móvil").icon(Icons.PHONE).type(Row.SWITCH).on(prefs.b("autoLink", true)));
@@ -1360,6 +1470,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             String th = prefs.s("theme", "auto");
             r.add(new Row("theme", "Colores").icon(Icons.SUN).value(th.equals("auto") ? "Según la hora" : th.equals("dark") ? "Siempre noche" : "Siempre día"));
             r.add(new Row("pickSize", "Tamaño de música y mapa").icon(Icons.SPLIT).value(Layout.NAMES[split()]));
+            if (m.canTunes) r.add(new Row("cover", "Tapar YouTube Music al abrirse").sub("Antes, parado, prueba la cámara de marcha atrás").icon(Icons.MUSIC).type(Row.SWITCH).on(prefs.b("cover", false)));
             r.add(new Row("voice", "Indicaciones por voz").icon(Icons.VOL).type(Row.SWITCH).on(m.voice));
             if (Apps.installed(c, "com.google.android.apps.maps") || Apps.installed(c, "com.waze"))
                 r.add(new Row("otherMaps", "Botones de Google Maps y Waze").sub("Se abren a pantalla completa").icon(Icons.OPEN).type(Row.SWITCH).on(prefs.b("otherMaps", false)));
@@ -1462,6 +1573,23 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (ui != null) ui.stage.invalidate();
     }
 
+    /** Un solo botón: mira en GitHub, baja la versión nueva y la instala encima, con los ajustes como estaban. */
+    private Row update() {
+        int s = updater.state;
+        Row r = new Row("update", s == Updater.AVAILABLE ? "Actualizar a la " + updater.version : "Actualizar Ralentí").sub(updater.text());
+        r.icon(s == Updater.LATEST ? Icons.CHECK : s == Updater.FAILED ? Icons.WARN : Icons.SAVE);
+        return s == Updater.AVAILABLE ? r.value("Nueva") : r;
+    }
+
+    /** Con una ruta en marcha no se tapa el mapa con el aviso de Android. */
+    @Override public boolean free() { return !m.nav.driving; }
+
+    @Override public void onUpdate() {
+        m.fresh = updater.state == Updater.AVAILABLE;
+        rail();
+        if (page.equals("settings")) rebuild();
+    }
+
     /** Programas que por el nombre llevan la radio, con su versión: con esto se sabe cómo hablarles. */
     private String radios() {
         List<String> l = new ArrayList<String>();
@@ -1547,6 +1675,14 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             back();
             return;
         }
+        if (k.equals("cover")) {
+            boolean on = !prefs.b("cover", false);
+            prefs.set("cover", on);
+            rebuild();
+            if (on && Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(c)) sys(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.getPackageName())));
+            return;
+        }
+        if (k.equals("update")) { if (m.nav.driving) toast("Termina la ruta antes de actualizar"); else { updater.start(); rebuild(); } return; }
         if (zoneRow(q)) return;
         if (k.equals("test") || k.equals("again")) { check(); if (k.equals("test")) openPage("test", false); else rebuild(); return; }
         if (k.startsWith("pick") || k.equals("info") || k.equals("setup") || k.equals("offline")) { openPage(k, false); return; }

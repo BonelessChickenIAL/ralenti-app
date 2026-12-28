@@ -3,6 +3,8 @@ package es.ralenti;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.os.SystemClock;
@@ -52,6 +54,17 @@ public final class MainActivity extends Activity {
         CoreService.start(this);
         // Si aguanta un minuto, los fallos anteriores dejan de contar.
         App.ui.postDelayed(new Runnable() { public void run() { App.crash().edit().putInt("n", 0).apply(); } }, 60000);
+    }
+
+    /** Foto de lo que se ve, para dejarla puesta mientras otra app pasa por delante. */
+    public Bitmap snapshot() {
+        if (root == null || root.getWidth() == 0) return null;
+        try {
+            Bitmap b = Bitmap.createBitmap(root.getWidth(), root.getHeight(), Bitmap.Config.RGB_565);
+            root.draw(new Canvas(b));
+            return b;
+        } catch (RuntimeException e) { return null; }
+        catch (OutOfMemoryError e) { return null; }
     }
 
     public void arrange() { if (root != null) root.requestLayout(); }

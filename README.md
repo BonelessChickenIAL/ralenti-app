@@ -2,7 +2,7 @@
 
 **Un launcher muy ligero para pantallas Android de coche: la música a la izquierda, el mapa a la derecha y nada más.**
 
-Pesa 1,2 MB, funciona desde Android 5 y está pensado para las pantallas baratas que van justas de memoria. Sin cuentas y sin publicidad propia.
+Pesa 1,3 MB, funciona desde Android 5 y está pensado para las pantallas baratas que van justas de memoria. Sin cuentas y sin publicidad propia.
 
 ![Pantalla principal de día](docs/img/g-principal.png)
 
@@ -10,27 +10,33 @@ Pesa 1,2 MB, funciona desde Android 5 y está pensado para las pantallas baratas
 
 ## Descargar
 
-1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.9.2, 1,2 MB).
+1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.10, 1,3 MB).
 2. Cópialo a un USB y ábrelo desde el explorador de archivos de la pantalla.
 3. Sigue la [guía de instalación](docs/instalar.md).
 
 Prepárala con el coche parado.
 
-<sub>SHA-256: `4e34ecfcacf865c6b610f03621a58b42a410fd213e3e1e97afb524cacbe7c97e`</sub>
+<sub>SHA-256: `7d38a609c14b5cbc36b4ea9afd00a52bb277a3ab5c5134b4865291873af2b454`</sub>
 
 ## Qué hace
 
 - **Música:** controla Spotify, YouTube Music y otras apps, lo que suena en el móvil por Bluetooth y las canciones de un USB. Al arrancar sigue con lo último que sonaba.
+- **Buscador de YouTube Music:** canciones, listas y álbumes desde el propio panel, con favoritas. Funciona con la app oficial y con las modificadas, como Morphe.
 - **Mapa y rutas dentro de la app:** buscador, voz, alternativas, desvíos y vista inclinada. En España avisa de cortes y accidentes de la DGT.
 - **Mapa sin internet:** guarda tu zona o una ruta entera.
 - **Radio FM con la antena del coche** y emisoras por internet, con favoritas.
 - **Conexión con el móvil** por Bluetooth y Wi-Fi al encender el coche.
 - **Consumo instantáneo** en las pantallas que comparten ese dato.
+- **Se actualiza con un botón** desde Ajustes, y conserva tu configuración.
 - **Día y noche automáticos** y cuatro repartos de pantalla.
 
 | De noche | Siguiendo una ruta |
 |---|---|
 | ![Noche](docs/img/gn-principal.png) | ![Ruta](docs/img/g-guiado.png) |
+
+| Buscando música |
+|---|
+| ![Buscador de música](docs/img/g-buscar.png) |
 
 *Las capturas salen de un simulador, con una ciudad de prueba.*
 

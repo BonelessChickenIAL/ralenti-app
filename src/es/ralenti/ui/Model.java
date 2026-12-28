@@ -3,10 +3,15 @@ package es.ralenti.ui;
 import android.graphics.Bitmap;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import es.ralenti.map.Nav;
 import es.ralenti.map.Place;
+import es.ralenti.media.Ytm;
 
 /** Estado que se ve en pantalla. Solo se toca desde el hilo de interfaz. */
 public final class Model {
@@ -34,6 +39,7 @@ public final class Model {
     public int bt = BT_OFF;
     public boolean net;
     public boolean hasAuto;
+    public boolean fresh;                   // hay una versión nueva de Ralentí
 
     // Panel derecho
     public static final int MAP = 0, SEARCH = 1, APPS = 2, PAGE = 3;
@@ -47,6 +53,20 @@ public final class Model {
     public List<Place> results = new ArrayList<Place>();
     public String searchNote = "";
     public boolean mic;
+
+    // Buscador de YouTube Music: comparte pantalla y teclado con el del mapa
+    public boolean canTunes;                // hay un YouTube Music instalado
+    public boolean tunes;                   // lo que se busca es música, no un sitio
+    public boolean typing = true;           // con el teclado a la vista
+    public boolean looking;                 // esperando la respuesta
+    public int hitKind;                     // Ytm.ALL, SONGS, LISTS o ALBUMS
+    /** Lo que se lista; los de clase 0 son rótulos. */
+    public List<Ytm.Hit> hits = new ArrayList<Ytm.Hit>();
+    public List<String> hints = new ArrayList<String>();
+    public final Set<String> hitFavs = new HashSet<String>();
+    public final Map<String, Bitmap> thumbs = new LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 60; }
+    };
 
     // Mapa
     public final Nav nav = new Nav();

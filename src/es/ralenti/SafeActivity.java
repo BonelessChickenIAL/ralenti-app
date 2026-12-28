@@ -30,6 +30,7 @@ public final class SafeActivity extends Activity {
             go(new Intent(SafeActivity.this, MainActivity.class));
             finish();
         } });
+        if (Http.REPO.length() > 0) update();
         for (final ResolveInfo r : getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)) {
             if (r.activityInfo.packageName.equals(getPackageName())) continue;
             add("Abrir " + r.loadLabel(getPackageManager()), new Runnable() { public void run() {
@@ -47,15 +48,27 @@ public final class SafeActivity extends Activity {
         setContentView(s);
     }
 
+    private Updater up;
+
+    /** Si el fallo ya está arreglado en GitHub, de aquí se sale actualizando. */
+    private void update() {
+        final Button[] b = new Button[1];
+        up = new Updater(getApplicationContext(), new Prefs(this), new Updater.Listener() { public void onUpdate() { b[0].setText(up.text()); } public boolean free() { return true; } });
+        b[0] = add("Actualizar Ralentí", new Runnable() { public void run() { up.start(); } });
+    }
+
+    @Override protected void onResume() { super.onResume(); if (up != null) up.resume(); }
+
     private void go(Intent i) {
         try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { /* ese ajuste no existe aquí */ }
     }
 
-    private void add(String s, final Runnable r) {
+    private Button add(String s, final Runnable r) {
         Button b = new Button(this);
         b.setText(s);
         b.setAllCaps(false);
         b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { r.run(); } });
         box.addView(b);
+        return b;
     }
 }

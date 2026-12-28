@@ -63,8 +63,8 @@ public final class Http {
     public static volatile String trouble = "";
 
     /** Página pública del proyecto, «usuario/repositorio». Vacía si se compila por libre. */
-    public static final String REPO = "BonelessChickenIAL/ralenti";
-    private static final String AGENT = "Ralenti/1.9.2 (launcher de coche para Android" + (REPO.length() > 0 ? "; https://github.com/" + REPO : "") + ")";
+    public static final String REPO = "BonelessChickenIAL/ralenti-app";
+    private static final String AGENT = "Ralenti/1.10 (launcher de coche para Android" + (REPO.length() > 0 ? "; https://github.com/" + REPO : "") + ")";
 
     /**
      * Servicios que se han apagado desde la página del proyecto (apagados.txt, un servidor por línea).
@@ -231,6 +231,50 @@ public final class Http {
             d = o.toByteArray();
         }
         return new String(d, StandardCharsets.UTF_8);
+    }
+
+    /** Envía un JSON y devuelve el texto de la respuesta (3 MB como mucho). No sigue redirecciones: serían a una página, no a datos. */
+    public static String post(String url, String json, Map<String, String> extra, int timeout) throws IOException {
+        URL u = new URL(url);
+        if (off.contains(u.getHost())) throw new IOException("servicio apagado");
+        HttpURLConnection c = null;
+        try {
+            int code;
+            try {
+                c = (HttpURLConnection) u.openConnection();
+                SSLSocketFactory f = c instanceof HttpsURLConnection && Build.VERSION.SDK_INT < 34 ? factory() : null;
+                if (f != null) ((HttpsURLConnection) c).setSSLSocketFactory(f);
+                c.setConnectTimeout(timeout);
+                c.setReadTimeout(timeout);
+                c.setInstanceFollowRedirects(false);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("User-Agent", AGENT);
+                c.setRequestProperty("Accept-Encoding", "gzip");
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                if (extra != null) for (Map.Entry<String, String> e : extra.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
+                java.io.OutputStream o = c.getOutputStream();
+                try { o.write(json.getBytes(StandardCharsets.UTF_8)); } finally { o.close(); }
+                code = c.getResponseCode();
+                okAt = SystemClock.elapsedRealtime();
+            } catch (IOException e) {
+                trouble = u.getHost() + ": " + e.getClass().getSimpleName() + (e.getMessage() == null ? "" : " " + e.getMessage());
+                throw e;
+            }
+            if (code != 200) throw new IOException("HTTP " + code);
+            java.io.PushbackInputStream p = new java.io.PushbackInputStream(c.getInputStream(), 2);
+            int a = p.read(), b = a < 0 ? -1 : p.read();
+            if (b >= 0) p.unread(b);
+            if (a >= 0) p.unread(a);
+            InputStream in = a == 0x1f && b == 0x8b ? new java.util.zip.GZIPInputStream(p, 8192) : p;
+            ByteArrayOutputStream d = new ByteArrayOutputStream(65536);
+            byte[] t = new byte[8192];
+            for (int n; (n = in.read(t)) > 0; ) {
+                if (d.size() + n > 3 * 1024 * 1024) throw new IOException("respuesta demasiado grande");
+                d.write(t, 0, n);
+            }
+            return d.toString("UTF-8");
+        } finally { if (c != null) c.disconnect(); }
     }
 
     private static synchronized SSLSocketFactory factory() {

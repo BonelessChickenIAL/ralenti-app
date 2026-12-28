@@ -1,11 +1,13 @@
 package es.ralenti.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 
 import java.util.List;
 
 import es.ralenti.map.Place;
+import es.ralenti.media.Ytm;
 
 /** Lo que tapa el mapa cuando hace falta: buscador, apps, conexión y ajustes. */
 public final class StageView extends Pane {
@@ -122,12 +124,89 @@ public final class StageView extends Pane {
         float max = fw - 60;
         String shown = m.query;
         while (measure(shown, 23, false) > max && shown.length() > 1) shown = shown.substring(1);
-        float tw = text(c, empty ? "Calle, sitio o ciudad" : shown, fx + 26, 52, 23, false, empty ? t.dim : t.text, LEFT, 0);
-        box(c, fx + 26 + (empty ? -3 : tw + 3), 30, 2.5f, 28, 1, t.accent);
+        float tw = text(c, empty ? m.tunes ? "Canción, artista o lista" : "Calle, sitio o ciudad" : shown, fx + 26, 52, 23, false, empty ? t.dim : t.text, LEFT, 0);
+        if (!m.tunes || m.typing) box(c, fx + 26 + (empty ? -3 : tw + 3), 30, 2.5f, 28, 1, t.accent);
+        if (m.tunes) {
+            hit(A.TYPE, null, fx, 8, fw, 72);
+            if (!empty) { icon(c, Icons.X, fx + fw - 32, 44, 22, t.dim); hit(A.WIPE, null, fx + fw - 64, 8, 64, 72); }
+            kinds(c, m, 86);
+            float end = m.typing ? h - kh() * 5 - 14 : h;
+            if (m.typing && !m.hints.isEmpty()) hints(c, m, 138, end); else hits(c, m, 138, end);
+            if (m.typing) keyboard(c, m, h - kh() * 5 - 10, kh());
+            return;
+        }
 
-        float kh = 54, kt = h - kh * 5 - 10;
+        float kh = kh(), kt = h - kh * 5 - 10;
         results(c, m, 84, kt - 4);
         keyboard(c, m, kt, kh);
+    }
+
+    private static float kh() { return 54; }
+
+    // ---- buscador de música ----
+    private static final String[] KINDS = {"Todo", "Canciones", "Listas", "Álbumes"};
+
+    private void kinds(Canvas c, Model m, float y) {
+        Theme t = Theme.get();
+        float x = 18, cw = (w - 36 - 24) / 4;
+        for (int i = 0; i < 4; i++) {
+            boolean on = i == m.hitKind;
+            box(c, x, y, cw, 44, 22, on ? t.accent : isPressed(A.HIT_KIND, i) ? t.line : t.raised);
+            text(c, KINDS[i], x + cw / 2, y + 28.5f, 17.5f, true, on ? t.onAccent : t.text, CENTER, cw - 10);
+            hit(A.HIT_KIND, i, x - 4, y - 5, cw + 8, 54);
+            x += cw + 8;
+        }
+    }
+
+    private void hints(Canvas c, Model m, float top, float bottom) {
+        Theme t = Theme.get();
+        float rh = 56;
+        beginScroll(c, top, bottom, m.hints.size() * rh + 4);
+        for (int i = 0; i < m.hints.size(); i++) {
+            float y = top + i * rh - scroll;
+            if (y > bottom || y + rh < top) continue;
+            String q = m.hints.get(i);
+            if (isPressed(A.HINT, q)) box(c, 12, y + 2, w - 24, rh - 4, 16, t.raised);
+            icon(c, Icons.SEARCH, 44, y + rh / 2, 21, t.dim);
+            text(c, q, 80, y + rh / 2 + 7, 20.5f, false, t.text, LEFT, w - 110);
+            hit(A.HINT, q, 0, y, w, rh);
+        }
+        endScroll(c);
+    }
+
+    private void hits(Canvas c, Model m, float top, float bottom) {
+        Theme t = Theme.get();
+        if (m.looking || m.hits.isEmpty()) {
+            String s = m.looking ? "Buscando…" : m.searchNote;
+            if (s.length() > 0) wrap(c, s, w / 2, top + Math.min(60, (bottom - top) / 2), 20, false, t.dim, CENTER, w - 80, 3);
+            scrollMax = 0;
+            return;
+        }
+        float rh = 76, y, tot = 6;
+        for (Ytm.Hit q : m.hits) tot += q.kind == 0 ? 42 : rh;
+        beginScroll(c, top, bottom, tot);
+        y = top - scroll;
+        for (int i = 0; i < m.hits.size(); i++, y += rh) {
+            Ytm.Hit q = m.hits.get(i);
+            if (q.kind == 0) {
+                if (y < bottom && y + 42 > top) text(c, q.title, 28, y + 29, 17, true, t.accent, LEFT, w - 56);
+                y += 42 - rh;
+                continue;
+            }
+            if (y > bottom || y + rh < top) continue;
+            if (isPressed(A.HIT, q)) box(c, 12, y + 2, w - 24, rh - 4, 18, t.raised);
+            Bitmap b = m.thumbs.get(q.thumb);
+            if (b != null) image(c, b, 26, y + 9, 58, 58, 10);
+            else { box(c, 26, y + 9, 58, 58, 10, t.raised); icon(c, q.kind == Ytm.LIST ? Icons.LIST : Icons.MUSIC, 55, y + rh / 2, 25, t.dim); }
+            text(c, q.title, 100, y + rh / 2 - 3, 20.5f, true, t.text, LEFT, w - 190);
+            text(c, q.sub, 100, y + rh / 2 + 21, 16.5f, false, t.dim, LEFT, w - 190);
+            hit(A.HIT, q, 0, y, w - 84, rh);
+            boolean fav = m.hitFavs.contains(q.link());
+            if (isPressed(A.HIT_FAV, q)) dot(c, w - 46, y + rh / 2, 27, t.raised);
+            if (fav) solid(c, Icons.STAR, w - 46, y + rh / 2, 24, 0xFFFFB02E); else icon(c, Icons.STAR, w - 46, y + rh / 2, 24, t.dim);
+            hit(A.HIT_FAV, q, w - 84, y, 84, rh);
+        }
+        endScroll(c);
     }
 
     private void results(Canvas c, Model m, float top, float bottom) {

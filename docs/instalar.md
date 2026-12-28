@@ -9,7 +9,7 @@ Son unos minutos y se hace una vez. Hazlo con el coche parado.
 3. Si Android avisa, permite instalar apps de origen desconocido.
 4. Abre Ralentí.
 
-**Para actualizar,** instala la versión nueva encima. Conserva tus ajustes.
+**Para actualizar** desde la 1.10, toca **Ajustes → Actualizar Ralentí**. Si tienes una anterior, instala la nueva encima esta vez. En los dos casos se conservan tus ajustes.
 
 ## Puesta a punto
 

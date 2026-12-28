@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.10
+- **Buscar en YouTube Music sin salir de Ralentí:** canciones, listas y álbumes, con sugerencias al escribir, carátulas y favoritas. Sin probar todavía en una pantalla real.
+- Se pide a YouTube Music que ponga lo elegido sin abrir su pantalla. Si no hace caso, se abre un momento y Ralentí vuelve sola.
+- Con Morphe 2.4.0 o posterior salen también tus propias listas.
+- **Botón Actualizar en Ajustes:** baja la versión nueva de esta página, la comprueba y la instala encima. Conserva los ajustes. Con una ruta en marcha espera a que termines.
+- La pantalla de seguridad también puede actualizar.
+- Corregido: a veces no recordaba bien lo último que había sonado.
+
 ## 1.9.2
 - El proyecto cambia de dirección.
 
