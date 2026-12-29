@@ -1,9 +1,9 @@
 {
- "code": 14,
- "name": "1.10",
- "sha256": "7d38a609c14b5cbc36b4ea9afd00a52bb277a3ab5c5134b4865291873af2b454",
- "size": 1271700,
+ "code": 15,
+ "name": "1.11",
+ "sha256": "145a57ade9ec2cb8a92f31a4a8c63ced7f452f75efdda58ceaf231ac902833e6",
+ "size": 1279892,
  "minSdk": 21,
- "apk": "descargas/Ralenti-1.10.apk",
- "notes": "Busca música de YouTube desde Ralentí y actualiza con un botón"
+ "apk": "descargas/Ralenti-1.11.apk",
+ "notes": "Tus listas y las canciones de lo que suena, tocando la carátula"
 }

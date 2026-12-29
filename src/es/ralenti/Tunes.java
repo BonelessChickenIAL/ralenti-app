@@ -7,12 +7,10 @@ import android.os.SystemClock;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 import es.ralenti.car.Apps;
 import es.ralenti.media.YtLib;
@@ -21,7 +19,7 @@ import es.ralenti.ui.Model;
 
 /** Buscador de YouTube Music: lo que se escribe, lo que sale, las favoritas y lo último puesto. */
 final class Tunes {
-    interface Out { void redraw(boolean top); boolean online(); }
+    interface Out { void redraw(boolean top); void lists(); boolean online(); }
 
     private static final int RECENT = 12, FAVS = 60;
 
@@ -33,7 +31,6 @@ final class Tunes {
     private final Prefs prefs;
     private final Out out;
     private final List<Ytm.Hit> favs, recent;
-    private final Set<String> asked = new HashSet<String>();
     private volatile int turn;
     private final Map<String, List<Ytm.Hit>> had = new LinkedHashMap<String, List<Ytm.Hit>>();        // lo ya buscado: cambiar de pestaña no vuelve a preguntar
     private String done = "";              // última búsqueda pedida, para no repetirla al cambiar de pestaña y volver
@@ -46,6 +43,7 @@ final class Tunes {
         out = o;
         favs = read("tuneFavs");
         recent = read("tuneLast");
+        mine = read("tuneMine");
         mark();
     }
 
@@ -78,7 +76,7 @@ final class Tunes {
     }
 
     /** Las listas de su biblioteca. Solo las da Morphe con el parche para otras apps de coche; si no, no se nota nada. */
-    private void library() {
+    void library() {
         if (mineAt > 0 && SystemClock.elapsedRealtime() - mineAt < 600000) return;
         lib.load(Apps.ytm(c), new YtLib.Out() { public void lists(List<YtLib.Item> l) {
             if (l.isEmpty()) return;
@@ -96,18 +94,17 @@ final class Tunes {
                 r.add(h);
             }
             mine = r;
+            write("tuneMine", mine);            // la próxima vez salen al momento, también sin internet
+            out.lists();
             if (m.tunes && m.query.trim().length() == 0) home();
         } });
     }
 
     void close() {
         turn++;
-        lib.cancel();
         m.tunes = m.looking = false;
         m.hits = new ArrayList<Ytm.Hit>();
         m.hints = new ArrayList<String>();
-        m.thumbs.clear();
-        asked.clear();
         had.clear();
         done = "";
     }
@@ -238,14 +235,22 @@ final class Tunes {
 
     /** Carátulas pequeñas, de una en una para no quitarle la red al mapa. */
     private void thumbs() {
-        final int id = turn;
-        final List<String> l = new ArrayList<String>();
-        for (Ytm.Hit h : m.hits) if (h.thumb.startsWith("https") && !m.thumbs.containsKey(h.thumb) && asked.add(h.thumb)) l.add(h.thumb);
+        List<String> l = new ArrayList<String>();
+        for (Ytm.Hit h : m.hits) l.add(h.thumb);
+        fetch(l);
+    }
+
+    void fetch(List<String> want) {
+        List<String> l = new ArrayList<String>();
+        for (String t : want) if (t.startsWith("https") && l.size() < 60 && !m.thumbs.containsKey(t) && !l.contains(t)) l.add(t);
+        final int id = ++pass;
         if (!l.isEmpty() && out.online()) next(l, 0, id);
     }
 
+    private volatile int pass;
     private void next(final List<String> l, final int i, final int id) {
         App.io.execute(new Runnable() { public void run() {
+            if (id != pass) return;
             Bitmap b = null;
             try {
                 byte[] d = Http.get(l.get(i), 7000);
@@ -261,10 +266,8 @@ final class Tunes {
             catch (OutOfMemoryError e) { /* se queda el dibujo */ }
             final Bitmap f = b;
             App.ui.post(new Runnable() { public void run() {
-                if (!m.tunes) return;
-                if (f != null) { m.thumbs.put(l.get(i), f); out.redraw(false); } else asked.remove(l.get(i));
-                if (id == turn && i + 1 < l.size()) next(l, i + 1, id);
-                else for (int k = i + 1; k < l.size(); k++) asked.remove(l.get(k));
+                if (f != null) { m.thumbs.put(l.get(i), f); out.redraw(false); }
+                if (id == pass && i + 1 < l.size()) next(l, i + 1, id);
             } });
         } });
     }
@@ -275,6 +278,33 @@ final class Tunes {
         write("tuneFavs", favs);
         mark();
         out.redraw(false);
+        out.lists();
+    }
+
+    /** Listas para el panel de música: las suyas, las favoritas y lo último. */
+    List<Ytm.Hit> home(boolean favourites, boolean last) {
+        List<Ytm.Hit> l = new ArrayList<Ytm.Hit>();
+        int kind = m.hitKind;
+        m.hitKind = Ytm.ALL;
+        if (favourites) section(l, "Tus favoritas", favs); else if (!last) section(l, "Tus listas", mine); else section(l, "Lo último que has puesto", recent);
+        m.hitKind = kind;
+        return l;
+    }
+
+    /** ¿Viene ya entre las suyas la de «Me gusta»? */
+    boolean likes() { for (Ytm.Hit h : mine) if (h.list.equals("LM")) return true; return false; }
+
+    boolean hasLists() { return !mine.isEmpty(); }
+
+    /** Lista compartida desde YouTube Music: se guarda entre las favoritas. */
+    void keep(Ytm.Hit h) { if (find(favs, h) < 0) favourite(h); }
+
+    void rename(Ytm.Hit h, String title) {
+        int i = find(favs, h);
+        if (i < 0 || title.length() == 0) return;
+        favs.get(i).title = title;
+        write("tuneFavs", favs);
+        out.lists();
     }
 
     void played(Ytm.Hit h) {

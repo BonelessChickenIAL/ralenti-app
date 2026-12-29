@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.11
+- **Tus listas:** al tocar YouTube Music en la lista de fuentes salen tus listas, tus favoritas y lo último que has puesto.
+- **Canciones de la lista:** toca la carátula para verlas, con la que suena marcada, y salta a cualquiera.
+- **Guardar en Ralentí:** nueva opción en el menú Compartir de YouTube Music.
+- Sin el permiso para ver la música, ya no parece una avería: dice qué app suena y el botón cambia a pausa. Con algunas versiones de Morphe sale el título aunque falte el permiso.
+- Se explica dónde está ese permiso, también si Android lo da por restringido.
+- Corregido: en algunas pantallas, la radio FM se quedaba a veces muda al reanudarla.
+
 ## 1.10
 - **Buscar en YouTube Music sin salir de Ralentí:** canciones, listas y álbumes, con sugerencias al escribir, carátulas y favoritas. Sin probar todavía en una pantalla real.
 - Se pide a YouTube Music que ponga lo elegido sin abrir su pantalla. Si no hace caso, se abre un momento y Ralentí vuelve sola.

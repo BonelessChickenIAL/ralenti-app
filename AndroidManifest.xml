@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="es.ralenti"
-    android:versionCode="14"
-    android:versionName="1.10"
+    android:versionCode="15"
+    android:versionName="1.11"
     android:installLocation="internalOnly">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28" />
@@ -72,6 +72,18 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <activity-alias
+            android:name=".ShareSave"
+            android:targetActivity=".ShareActivity"
+            android:label="Guardar en Ralentí"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
 
         <service android:name=".CoreService" android:exported="false" />
 

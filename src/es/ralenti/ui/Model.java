@@ -27,6 +27,8 @@ public final class Model {
     public int srcGlyph = Icons.MUSIC;
     public int tint = Theme.tint("ralentí");
     public boolean blind;                   // hay una app elegida, pero falta el permiso para ver qué suena
+    public boolean sounding;                // sin ese permiso solo se sabe si se oye algo
+    public boolean listed;                  // se pueden enseñar las canciones de lo que suena
     public boolean active, playing, busy, stuck, live, canSeek;
     public long dur, pos, posAt;
     public int fm;                          // kHz que marca la antena; 0 si no es la FM lo que se ve
@@ -65,7 +67,7 @@ public final class Model {
     public List<String> hints = new ArrayList<String>();
     public final Set<String> hitFavs = new HashSet<String>();
     public final Map<String, Bitmap> thumbs = new LinkedHashMap<String, Bitmap>(64, 0.75f, true) {
-        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 60; }
+        @Override protected boolean removeEldestEntry(Map.Entry<String, Bitmap> e) { return size() > 90; }
     };
 
     // Mapa

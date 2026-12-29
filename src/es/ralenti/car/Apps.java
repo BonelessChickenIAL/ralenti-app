@@ -88,6 +88,8 @@ public final class Apps {
         return YTM;
     }
 
+    public static boolean isYtm(String pkg) { return pkg != null && pkg.endsWith("youtube.music"); }
+
     /** Apps de música y pódcast: las que ofrecen el servicio que usa Android Auto. */
     public static List<String> players(Context c) {
         Set<String> seen = new HashSet<String>();

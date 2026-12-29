@@ -37,6 +37,18 @@ Para repartir el espacio, arrastra la raya que hay entre la música y el mapa. U
 
 Si YouTube Music no responde a la primera, se abre su pantalla unos segundos y Ralentí vuelve sola. En **Ajustes → Tapar YouTube Music al abrirse** puedes evitar ver ese salto. **Antes de usarlo en marcha,** ponlo con el coche parado y comprueba que la cámara de marcha atrás sigue saliendo.
 
+### Tus listas y sus canciones
+
+| Tus listas | Canciones de la que suena |
+|---|---|
+| ![](img/g-listas.png) | ![](img/g-canciones.png) |
+
+- **Tus listas:** toca el nombre de la fuente, arriba, y luego YouTube Music.
+- **Las canciones:** toca la carátula. Toca una para saltar a ella.
+- **Traer una lista tuya:** en YouTube Music, ábrela, toca **Compartir** y elige **Guardar en Ralentí**.
+
+Ralentí solo puede enseñar lo que la app le deja ver. Si no enseña las canciones, y la lista es pública y la pusiste desde aquí, las busca en internet.
+
 La radio FM tiene [su propia página](radio-fm.md).
 
 ## Rutas
@@ -93,7 +105,8 @@ Un punto en **Ajustes** avisa de que hay versión nueva. No se instala nada si n
 
 | Qué pasa | Qué hacer |
 |---|---|
-| «Falta un permiso» | Toca el aviso y activa Ralentí en la lista. |
+| No salen el título ni la carátula | Toca el aviso y activa Ralentí. El permiso se llama «Acceso a notificaciones» y Android lo guarda aparte de los demás. |
+| Android dice «Ajuste restringido» | Pasa desde Android 13. En la ficha de la app, toca los tres puntos y elige «Permitir ajustes restringidos». |
 | No calcula la ruta | Toca **Probar la conexión** en la misma ficha. Te dice qué servicio falla. |
 | Todo falla aunque hay internet | Mira la fecha de la pantalla. Si está mal, ponla en automático. |
 | El buscador de música pide ir más despacio | Google frena las búsquedas muy seguidas. Espera un minuto. |

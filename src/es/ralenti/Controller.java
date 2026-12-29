@@ -149,6 +149,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             App.ui.removeCallbacks(tick);
             App.ui.postDelayed(tick, 1000);
             updater.resume();
+            if (page.equals("permit") && Hub.allowed(c)) { if (parent.equals("setup")) openPage("setup", false); else closeStage(); }
             if (Http.REPO.length() > 0) updater.look();
             if (m.stage == Model.PAGE) rebuild();
             fuel();
@@ -172,6 +173,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
                 player.savePos();
             }
             if (++beat % 4 == 0) link.look();
+            if (m.blind) listen();
             if (beat % 30 == 0 && m.net && Http.REPO.length() > 0) updater.look();         // él mismo decide si toca
             mapNote();
             traffic(false);
@@ -234,7 +236,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     public void back() {
-        if (m.stage == Model.PAGE && m.pageBack) openPage(parent, false);
+        if (m.stage == Model.PAGE && m.pageBack && parent.length() > 0) openPage(parent, false);
         else if (m.stage != Model.MAP) closeStage();
         else if (m.musicMode != Model.NOW) musicBack();
         else if (m.nav.preview) act(A.NAV_STOP, null);
@@ -268,6 +270,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             case A.MUSIC_SIDE: musicSide((Row) arg); break;
 
             case A.TUNES: openTunes(); break;
+            case A.COVER: openList(hub.ownActive() ? "local" : "queue"); break;
             case A.HIT: hit((Ytm.Hit) arg); break;
             case A.HIT_FAV: tunes.favourite((Ytm.Hit) arg); break;
             case A.HIT_KIND: tunes.kind((Integer) arg); break;
@@ -454,7 +457,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
 
     private void play() {
         pick();
-        car.speakers();
+        // Al reanudar la FM el altavoz es suyo: las dos órdenes a la vez la dejaban muda unas veces sí y otras no.
+        if (!hub.ownActive() || player.mode != Player.FM || player.playing) car.speakers();
         if (hub.toggle()) { music(); return; }
         String last = prefs.s("lastSource", "");
         String boot = prefs.s("bootPlay", "last");
@@ -560,10 +564,25 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         return true;
     }
 
-    private void blind() { m.blind = !Hub.allowed(c) && prefs.s("lastSource", "").startsWith("app:"); }
+    private void blind() {
+        String s = prefs.s("lastSource", "");
+        m.blind = !Hub.allowed(c) && s.startsWith("app:");
+        if (!m.blind) return;
+        if (m.srcName.length() == 0) { m.srcName = Apps.label(c, s.substring(4)); m.srcIcon = Apps.icon(c, s.substring(4)); }
+        hub.peek(s.substring(4));
+        listen();
+    }
+
+    private void listen() {
+        boolean on = m.blind && ((android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).isMusicActive();
+        if (on == m.sounding) return;
+        m.sounding = on;
+        if (on) hub.peek(prefs.s("lastSource", "").replace("app:", ""));          // la app puede haberse cerrado y vuelto a abrir
+        music();
+    }
 
     private boolean playingNow(String pkg) {
-        if (Hub.allowed(c)) return Hub.isPlaying(hub.of(pkg));
+        if (Hub.allowed(c) || hub.of(pkg) != null) return Hub.isPlaying(hub.of(pkg));
         return ((android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE)).isMusicActive();
     }
 
@@ -599,7 +618,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private String list = "";
 
     private void musicBack() {
-        if (list.equals("fm")) { boolean s = fromSources; openList("radio"); fromSources = s; }
+        if (list.equals("ytm")) openList("sources");
+        else if (list.equals("fm")) { boolean s = fromSources; openList("radio"); fromSources = s; }
         else if (list.equals("local") || list.equals("radio") && fromSources) openList("sources");
         else { m.musicMode = Model.NOW; list = ""; music(); }
     }
@@ -613,11 +633,15 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (ui != null) ui.music.resetScroll();
         if (l.equals("radio") && (radio.all.isEmpty() || radio.failed)) radio.load();
         if (l.equals("local")) loadSongs(null);
+        if (l.equals("ytm")) tunes.library();
+        if (l.equals("queue")) { tracks = null; tracksWhy = ""; tracks(); }
         fill();
+        if (ui != null) for (int i = 0; i < m.musicRows.size(); i++) if (m.musicRows.get(i).on && (l.equals("queue") || l.equals("local"))) { ui.music.show(i); break; }
     }
 
     private void fill() {
         if (m.musicMode != Model.LIST) return;
+        want.clear();
         List<Row> r = new ArrayList<Row>();
         if (list.equals("sources")) {
             m.musicTitle = "Música";
@@ -630,7 +654,24 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             r.add(new Row("radio", "Radio").sub("Emisoras y FM").icon(Icons.RADIO));
             r.add(new Row("phone", "Lo que suena en el móvil").sub("Por Bluetooth").icon(Icons.PHONE));
             r.add(new Row("local", "Mi música").sub("Guardada aquí o en un USB").icon(Icons.FOLDER));
-        } else if (list.equals("radio")) {
+        } else if (list.equals("ytm")) {
+            String pkg = Apps.ytm(c);
+            m.musicTitle = Apps.label(c, pkg);
+            boolean on = pkg.equals(hub.currentPkg()) && m.active;
+            r.add(new Row("app:" + pkg, on && m.playing ? "Sonando ahora" : "Seguir escuchando").sub(on ? m.title : "Lo último que sonaba").icon(on && m.playing ? Icons.MUSIC : Icons.PLAY).side(Icons.OPEN).on(on));
+            r.add(new Row("tunes", "Buscar música").sub("Canciones, listas y álbumes").icon(Icons.SEARCH).side(Icons.CHEV));
+            hits(r, tunes.home(false, false));
+            Ytm.Hit like = new Ytm.Hit();
+            like.kind = Ytm.LIST;
+            like.list = "LM";
+            like.title = "Música que me gusta";
+            like.sub = "Lista automática de YouTube Music";
+            if (!tunes.likes()) { if (!tunes.hasLists()) r.add(new Row("", "Tus listas").type(Row.HEADER)); r.add(new Row("tune", like.title).sub(like.sub).icon(Icons.STAR).arg(like)); }
+            hits(r, tunes.home(true, false));
+            if (!tunes.hasLists()) r.add(new Row("", "Para traer una lista tuya, ábrela en YouTube Music, toca Compartir y elige «Guardar en Ralentí».").type(Row.NOTE));
+            hits(r, tunes.home(false, true));
+        } else if (list.equals("queue")) queue(r);
+        else if (list.equals("radio")) {
             m.musicTitle = "Radio";
             Fm f = player.fm;
             boolean mine = Fm.present(c);
@@ -660,12 +701,117 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             if (songs.isEmpty()) r.add(new Row("", "No hay canciones. Copia archivos MP3 en un USB o en la carpeta Music de la pantalla y vuelve a entrar.").type(Row.NOTE));
             else {
                 r.add(new Row("shuffle", "Reproducir en aleatorio").sub(songs.size() + (songs.size() == 1 ? " canción" : " canciones")).icon(Icons.SHUFFLE));
-                for (int i = 0; i < songs.size() && i < 1500; i++) r.add(new Row("song", songs.get(i).title).sub(songs.get(i).artist).arg(i));
+                boolean mine = player.mode == Player.LOCAL && hub.ownActive();
+                for (int i = 0; i < songs.size() && i < 1500; i++) r.add(new Row("song", songs.get(i).title).sub(songs.get(i).artist).on(mine && songs.get(i).path.equals(player.url)).arg(i));
             }
         }
         m.musicRows = r;
         music();
+        if (list.equals("queue") && want.size() > 40) {
+            int at = 0;
+            for (int i = 0; i < r.size(); i++) if (r.get(i).on) { at = i; break; }
+            at = Math.max(0, Math.min(at - 8, want.size() - 40));
+            want.subList(at + 40, want.size()).clear();
+            want.subList(0, at).clear();
+        }
+        if (!want.isEmpty()) { tunes.fetch(new ArrayList<String>(want)); want.clear(); }
     }
+
+    private void hits(List<Row> r, List<Ytm.Hit> l) {
+        List<String> t = new ArrayList<String>();
+        for (Ytm.Hit h : l) {
+            if (h.kind == 0) { r.add(new Row("", h.title).type(Row.HEADER)); continue; }
+            r.add(new Row("tune", h.title).sub(h.sub).icon(h.kind == Ytm.LIST ? Icons.LIST : Icons.MUSIC).thumb(h.thumb).arg(h));
+            t.add(h.thumb);
+        }
+        want.addAll(t);
+    }
+
+    private final List<String> want = new ArrayList<String>();          // carátulas de la lista que se está montando
+
+    // ---- canciones de lo que suena ----
+    private List<Ytm.Hit> tracks;           // las de internet, cuando la app no enseña su cola
+    private String tracksOf = "", tracksWhy = "", tracksName = "";
+
+    /** YouTube Music no siempre enseña su cola. Si se sabe qué lista se puso desde aquí, se le pregunta a su web. */
+    private void tracks() {
+        final String l = prefs.s("nowList", "");
+        if (!hub.songs().isEmpty() || !Apps.isYtm(hub.currentPkg()) || l.length() == 0) return;
+        tracksOf = l;
+        tracksWhy = "Buscando las canciones…";
+        App.io.execute(new Runnable() { public void run() {
+            List<Ytm.Hit> r = null;
+            final String[] name = {""};
+            try { r = Ytm.tracks(l, name); } catch (IOException e) { /* se dice abajo */ } catch (RuntimeException e) { /* se dice abajo */ } catch (OutOfMemoryError e) { /* se dice abajo */ }
+            final List<Ytm.Hit> f = r;
+            App.ui.post(new Runnable() { public void run() {
+                if (!list.equals("queue") || !l.equals(tracksOf)) return;
+                tracks = f;
+                tracksName = name[0];
+                tracksWhy = f == null ? link.online() ? "YouTube Music no responde. Vuelve atrás y toca otra vez la carátula." : "Sin internet no puedo ver las canciones." : "";
+                fill();
+                if (ui != null) for (int i = 0; i < m.musicRows.size(); i++) if (m.musicRows.get(i).on) { ui.music.show(i); break; }
+            } });
+        } });
+    }
+
+    private void queue(List<Row> r) {
+        List<android.media.session.MediaSession.QueueItem> q = hub.songs();
+        m.musicTitle = "Canciones";
+        if (!q.isEmpty()) {
+            CharSequence t = hub.songsTitle();
+            if (t != null && t.length() > 0) m.musicTitle = t.toString();
+            long now = hub.songNow();
+            for (android.media.session.MediaSession.QueueItem i : q) {
+                android.media.MediaDescription d = i.getDescription();
+                if (d == null || d.getTitle() == null) continue;
+                String th = d.getIconUri() == null ? "" : d.getIconUri().toString();
+                r.add(new Row("queued", d.getTitle().toString()).sub(d.getSubtitle() == null ? "" : d.getSubtitle().toString()).icon(Icons.MUSIC).bmp(d.getIconBitmap()).thumb(th).on(i.getQueueId() == now).arg(i));
+                want.add(th);
+            }
+            return;
+        }
+        boolean here = false;
+        boolean exact = false;         // «Stay» no es «Stay With Me» si están las dos
+        if (tracks != null) for (Ytm.Hit h : tracks) { here |= YtPlay.same(m.title, h.title); exact |= m.title.equalsIgnoreCase(h.title); }
+        // Si lo que suena no está en esa lista es que se ha cambiado desde la propia app: no se enseña la que no es.
+        if (tracks != null && here) {
+            if (tracksName.length() > 0) m.musicTitle = tracksName;
+            boolean one = false;
+            for (Ytm.Hit h : tracks) {
+                boolean on = !one && (exact ? m.title.equalsIgnoreCase(h.title) : YtPlay.same(m.title, h.title));
+                one |= on;
+                r.add(new Row("tune", h.title).sub(h.sub).icon(Icons.MUSIC).thumb(h.thumb).on(on).arg(h));
+                want.add(h.thumb);
+            }
+            return;
+        }
+        r.add(new Row("", tracks == null && tracksWhy.length() > 0 ? tracksWhy : m.srcName + " no me enseña las canciones de esta lista.").type(Row.NOTE));
+        String pkg = hub.currentPkg();
+        if (pkg != null) r.add(new Row("open:" + pkg, "Verlas en " + m.srcName).sub("Se abre la app").icon(Icons.OPEN));
+        if (Apps.isYtm(pkg)) r.add(new Row("ytm", "Mis listas").icon(Icons.LIST).side(Icons.CHEV));
+    }
+
+    /** Salta a una canción de la cola. Si la app no hace caso, se busca por su nombre. */
+    private void jump(final android.media.session.MediaSession.QueueItem i) {
+        final String t = String.valueOf(i.getDescription().getTitle()), a = i.getDescription().getSubtitle() == null ? "" : i.getDescription().getSubtitle().toString(), pkg = hub.currentPkg();
+        if (i.getQueueId() == hub.songNow()) { if (!m.playing) hub.toggle(); return; }
+        final int id = pick();
+        final String was = m.title;
+        hub.jump(i.getQueueId());
+        if (!Apps.isYtm(pkg)) return;
+        App.ui.postDelayed(new Runnable() { public void run() {
+            if (id != starting || !m.title.equals(was) || YtPlay.same(m.title, t) || !link.online()) return;
+            App.io.execute(new Runnable() { public void run() {
+                Ytm.Hit f = null;
+                try { for (Ytm.Hit h : Ytm.search(t + " " + a, Ytm.SONGS)) if (YtPlay.same(h.title, t)) { f = h; break; } } catch (IOException e) { /* se queda como está */ } catch (RuntimeException e) { /* se queda como está */ }
+                final Ytm.Hit h = f;
+                if (h != null) App.ui.post(new Runnable() { public void run() { if (id == starting && m.title.equals(was) && !YtPlay.same(m.title, t)) hit(h); } });
+            } });
+        } }, 3500);
+    }
+
+    @Override public void lists() { if (list.equals("ytm")) fill(); }
 
     private Row fmRow(Fm.Station s) {
         return new Row("fms", s.title()).sub(s.name.length() > 0 ? Fm.mhz(s.khz) : "FM").side(Icons.STAR).on(s.fav).arg(s);
@@ -695,7 +841,12 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         else if (q.key.equals("st")) { station((Radio.Station) q.arg); now(); }
         else if (q.key.equals("song")) { pick(); car.speakers(); pauseOthers(); player.playLocal(songs, (Integer) q.arg, prefs.b("shuffle", false)); now(); }
         else if (q.key.equals("shuffle")) { pick(); car.speakers(); pauseOthers(); player.playLocal(songs, 0, true); now(); }
-        else { now(); source(q.key, false); }
+        else if (q.key.equals("tune")) hit((Ytm.Hit) q.arg);
+        else if (q.key.equals("queued")) { now(); jump((android.media.session.MediaSession.QueueItem) q.arg); }
+        else if (q.key.startsWith("open:")) { pick(); now(); Apps.open(c, q.key.substring(5)); }
+        // YouTube Music enseña antes las listas; dentro, la misma fila es la de seguir escuchando
+        else if (q.key.equals("ytm") || Apps.isYtm(q.key) && !list.equals("ytm") && q.key.equals("app:" + Apps.ytm(c))) openList("ytm");
+        else { now(); if (q.on && m.playing) return; source(q.key, false); }
     }
 
     private void quiet() { pick(); if (player.playing || player.busy) player.pause(); pauseOthers(); }
@@ -705,7 +856,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void musicSide(Row q) {
         if (q.key.equals("st")) { radio.toggleFav((Radio.Station) q.arg); fill(); }
         else if (q.key.equals("fms")) player.fm.toggleFav(((Fm.Station) q.arg).khz);
-        else if (q.key.equals("fmlist") || q.key.equals("tunes")) musicRow(q);
+        else if (q.key.equals("fmlist") || q.key.equals("tunes") || q.key.equals("ytm")) musicRow(q);
         else if (q.key.equals("fm")) musicRow(q);
         else if (q.key.startsWith("app:")) { pick(); now(); Apps.open(c, q.key.substring(4)); }
     }
@@ -726,6 +877,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     @Override public void onMusic() {
         if (yt.busy()) yt.session(hub.of(Apps.ytm(c)));
         if (wanted.length() > 0) coming(); else music();
+        // La lista abierta sigue a la música: marca la que suena y no se queda con una cola vieja.
+        if (list.equals("queue") && (queueSeen != hub.queued || songSeen != hub.songNow() || !titleSeen.equals(m.title))) { queueSeen = hub.queued; songSeen = hub.songNow(); titleSeen = m.title; fill(); }
     }
 
     @Override public void onSource(String key) { if (!key.equals(prefs.s("lastSource", ""))) prefs.set("lastSource", key); }
@@ -1173,7 +1326,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         stage(Model.SEARCH, A.MAP);
     }
 
-    @Override public void redraw(boolean top) { if (ui != null && m.stage == Model.SEARCH) { if (top) ui.stage.resetScroll(); ui.stage.invalidate(); } }
+    @Override public void redraw(boolean top) { if (m.musicMode == Model.LIST) music(); if (ui != null && m.stage == Model.SEARCH) { if (top) ui.stage.resetScroll(); ui.stage.invalidate(); } }
 
     @Override public boolean online() { return link.online(); }
 
@@ -1293,6 +1446,9 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void hit(Ytm.Hit h) {
         final String pkg = Apps.ytm(c), link = h.link();
         tunes.played(h);
+        prefs.set("nowList", h.kind == Ytm.LIST || h.kind == Ytm.ALBUM ? h.list : h.in.length() > 0 ? h.in : "RDAMVM" + h.video);
+        m.musicMode = Model.NOW;
+        list = "";
         closeStage();
         if (!Apps.installed(c, pkg)) return;
         final int id = pick();
@@ -1315,6 +1471,9 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         } }, 120);
     }
 
+    private int queueSeen;
+    private long songSeen = -1;
+    private String titleSeen = "";
     private String wanted = "";             // lo que se ha pedido a YouTube Music y aún no suena
 
     private void coming() {
@@ -1339,6 +1498,20 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     @Override public void goHome() { returnHome(); }
+
+    /** Desde «Guardar en Ralentí» del menú Compartir. */
+    public void keep(final Ytm.Hit h, boolean named) {
+        tunes.keep(h);
+        if (named) return;
+        App.io.execute(new Runnable() { public void run() {
+            final String[] name = {""};
+            try {
+                List<Ytm.Hit> l = Ytm.tracks(h.list.length() > 0 ? h.list : "RDAMVM" + h.video, name);
+                if (h.list.length() == 0) { name[0] = ""; for (Ytm.Hit x : l) if (x.video.equals(h.video)) { name[0] = x.title; break; } }
+            } catch (IOException e) { return; } catch (RuntimeException e) { return; }
+            App.ui.post(new Runnable() { public void run() { tunes.rename(h, name[0]); } });
+        } });
+    }
 
     // ==== apps ====
     private long scanned;
@@ -1392,7 +1565,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private String page = "", parent = "settings";
 
     private void openPage(String p, boolean keep) {
-        boolean sub = p.startsWith("pick") || p.equals("offline"), was = page.startsWith("pick") || page.equals("offline");
+        boolean sub = p.startsWith("pick") || p.equals("offline") || p.equals("permit"), was = page.startsWith("pick") || page.equals("offline");
         if (sub) parent = was ? parent : page;
         boolean same = p.equals(page) && keep;
         page = p;
@@ -1435,6 +1608,19 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             r.add(new Row("pickBoot", "Qué suena al arrancar").sub(sourceName(prefs.s("bootPlay", "last"))).type(Row.STEP).icon(Icons.BOOT).on(!prefs.s("bootPlay", "").isEmpty()));
             r.add(new Row("done", "Listo, a conducir").type(Row.BIG).on(true));
             r.add(new Row("", "Solo una vez. Luego se pone todo en marcha solo.").type(Row.NOTE));
+        } else if (page.equals("permit")) {
+            m.pageTitle = "Ver título y carátula";
+            r.add(new Row("", "Android guarda este permiso aparte: se llama «Acceso a notificaciones» y no sale con los demás. Ralentí lo usa solo para saber qué canción suena. No lee tus notificaciones.").type(Row.NOTE));
+            r.add(new Row("listener", "Abrir el permiso").type(Row.BIG).icon(Icons.BELL).on(true));
+            r.add(new Row("", "Activa Ralentí y vuelve atrás.").type(Row.NOTE));
+            if (Build.VERSION.SDK_INT >= 33) {
+                r.add(new Row("", "Si pone «Ajuste restringido»").type(Row.HEADER));
+                r.add(new Row("", "1. Abre la ficha de Ralentí con el botón de abajo.").type(Row.NOTE));
+                r.add(new Row("", "2. Toca los tres puntos de arriba y elige «Permitir ajustes restringidos».").type(Row.NOTE));
+                r.add(new Row("", "3. Vuelve aquí y abre el permiso otra vez.").type(Row.NOTE));
+                r.add(new Row("appinfo", "Abrir la ficha de Ralentí").icon(Icons.OPEN));
+            }
+            if (lowRam()) r.add(new Row("", "Esta pantalla se declara de poca memoria, y algunos Android no dejan dar este permiso en ese caso. La música funciona igual, sin título ni carátula.").type(Row.NOTE).on(true));
         } else if (page.equals("phone")) {
             m.pageTitle = "Móvil";
             BluetoothDevice t = link.target();
@@ -1549,6 +1735,10 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             r.add(new Row("", "Modelo").value(Build.MODEL + " · " + Build.HARDWARE));
             String abi = Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
             r.add(new Row("", "Procesador").value((abi.equals("arm64-v8a") ? "arm64" : abi.startsWith("armeabi") ? "arm32" : abi) + " · " + Runtime.getRuntime().availableProcessors() + " núcleos"));
+            r.add(new Row("", "Permiso para ver la música").value(Hub.allowed(c) ? "Dado" : lowRam() ? "Sin dar, y Android dice poca memoria" : "Sin dar"));
+            r.add(new Row("", "Canciones de la lista").value(hub.currentPkg() == null ? "No suena ninguna app" : hub.songs().isEmpty() ? "La app no las enseña" : hub.songs().size() + " en la cola"));
+            String yt = Apps.ytm(c);
+            if (Apps.installed(c, yt)) r.add(new Row("", "YouTube Music").value(version(yt) + (tunes.hasLists() ? " · enseña tus listas" : "")).sub(yt));
             r.add(new Row("", "Memoria").value(String.format(Locale.ROOT, "%.1f GB, libre %.1f", mi.totalMem / 1e9, mi.availMem / 1e9)));
             if (ui != null) { View d = ui.getWindow().getDecorView(); r.add(new Row("", "Resolución").value(d.getWidth() + " × " + d.getHeight())); }
             r.add(new Row("", "Bluetooth").value(link.adapter == null ? "Propio del fabricante" : link.native_ ? "Android, controlable" : "Android, sin control directo"));
@@ -1693,6 +1883,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
                 else { prefs.set("asked", prefs.i("asked", 0) + 1); ui.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_EXTERNAL_STORAGE}, MainActivity.PERMS); }
             }
         } else if (k.equals("listener")) notificationAccess();
+        else if (k.equals("appinfo")) sys(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + c.getPackageName())));
         else if (k.equals("home")) { if (!sys(new Intent(Settings.ACTION_HOME_SETTINGS))) sys(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); }
         else if (k.equals("overlay")) sys(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + c.getPackageName())));
         else if (k.equals("done")) { prefs.set("ready", true); if (prefs.s("bootPlay", "").length() == 0) prefs.set("bootPlay", "last"); closeStage(); link.connect(false); }
@@ -1718,8 +1909,16 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     private void notificationAccess() {
-        if (!sys(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) toast("Esta pantalla esconde ese permiso: mira en Ajustes de Android, Notificaciones");
+        // Desde Android 13 está bloqueado para las apps que no vienen de una tienda, y con poca memoria algunos no lo dan.
+        if (!Hub.allowed(c) && (Build.VERSION.SDK_INT >= 33 || lowRam() || prefs.b("askedMusic", false)) && !page.equals("permit")) { openPage("permit", false); return; }
+        prefs.set("askedMusic", true);
+        Intent i = new Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS").putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", new android.content.ComponentName(c, SessionListener.class).flattenToString());
+        if (Build.VERSION.SDK_INT >= 30 && sys(i)) return;
+        if (sys(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) toast("Activa Ralentí en esta lista y vuelve atrás");
+        else toast("Esta pantalla esconde ese permiso: mira en Ajustes de Android, Notificaciones");
     }
+
+    private boolean lowRam() { return ((ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).isLowRamDevice(); }
 
     private boolean sys(Intent i) { return Apps.start(c, i); }
 

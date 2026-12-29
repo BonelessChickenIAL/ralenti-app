@@ -253,6 +253,13 @@ public final class Player implements MediaPlayer.OnPreparedListener, MediaPlayer
 
     public void next() { if (mode == LOCAL && order.length > 0) { at = (at + 1) % order.length; seekTo = 0; load(); } }
 
+    /** Canción de la cola que suena, y saltar a otra sin cambiar el orden. */
+    public int track() { return mode == LOCAL && at < order.length ? order[at] : -1; }
+
+    public void jump(int i) {
+        for (int k = 0; k < order.length; k++) if (order[k] == i) { at = k; seekTo = 0; wantPlay = true; load(); return; }
+    }
+
     public void prev() {
         if (mode != LOCAL || order.length == 0) return;
         if (position() > 5000) { seek(0); return; }

@@ -41,15 +41,16 @@ public final class Ytm {
     public static final class Hit {
         public int kind;
         public String video = "", list = "", title = "", sub = "", thumb = "";
+        public String in = "";          // lista de la que forma parte: al acabar sigue con la siguiente
 
         /** Una canción se abre con su mezcla (RDAMVM…, lo mismo que «Iniciar mix» en la web) para que al acabar siga sonando algo parecido. */
         public String link() {
-            return HOME + "/watch?" + (video.length() > 0 ? "v=" + video + "&list=RDAMVM" + video : "list=" + list);
+            return HOME + "/watch?" + (video.length() > 0 ? "v=" + video + "&list=" + (in.length() > 0 ? in : "RDAMVM" + video) : "list=" + list);
         }
 
         public String save() {
             try {
-                return new JSONObject().put("k", kind).put("v", video).put("l", list).put("t", title).put("s", sub).put("i", thumb).toString();
+                return new JSONObject().put("k", kind).put("v", video).put("l", list).put("t", title).put("s", sub).put("i", thumb).put("n", in).toString();
             } catch (JSONException e) { return ""; }
         }
 
@@ -64,6 +65,7 @@ public final class Ytm {
                 h.title = str(j, "t");
                 h.sub = str(j, "s");
                 h.thumb = str(j, "i");
+                h.in = id(str(j, "n")) ? str(j, "n") : "";
                 if (!h.thumb.startsWith("https://")) h.thumb = "";
                 return h.valid() ? h : null;
             } catch (JSONException e) { return null; }
@@ -117,6 +119,38 @@ public final class Ytm {
         return mix(l, 50);
     }
 
+    /** Canciones de una lista pública o de un álbum, en su orden. Si es privada, lista vacía. name[0]: cómo se llama. */
+    public static List<Hit> tracks(String list, String[] name) throws IOException {
+        List<Hit> l = new ArrayList<Hit>();
+        JSONObject j;
+        try { j = new JSONObject(post("next", "playlistId", list, "", 12000)); }
+        catch (JSONException e) { throw new IOException("respuesta rara de YouTube Music"); }
+        songs(j.opt("contents"), list, l, name, 0);
+        return l;
+    }
+
+    private static void songs(Object o, String list, List<Hit> l, String[] name, int deep) {
+        if (deep > 40 || l.size() >= 200) return;
+        if (o instanceof JSONArray) { JSONArray a = (JSONArray) o; for (int i = 0; i < a.length(); i++) songs(a.opt(i), list, l, name, deep + 1); }
+        if (!(o instanceof JSONObject)) return;
+        JSONObject j = (JSONObject) o;
+        for (Iterator<String> it = j.keys(); it.hasNext(); ) {
+            String k = it.next();
+            JSONObject v = j.optJSONObject(k);
+            if (k.equals("musicQueueHeaderRenderer") && v != null) name[0] = runs(v.optJSONObject("subtitle"));
+            else if (k.equals("playlistPanelVideoRenderer") && v != null) {
+                Hit h = new Hit();
+                h.kind = SONG;
+                h.video = str(v, "videoId");
+                h.title = runs(v.optJSONObject("title"));
+                h.sub = runs(v.optJSONObject("shortBylineText"));
+                h.thumb = thumb(v.opt("thumbnail"));
+                h.in = list;
+                if (h.valid()) l.add(h);
+            } else if (!k.equals("counterpart") && !k.equals("menu")) songs(j.opt(k), list, l, name, deep + 1);       // counterpart: la misma en vídeo
+        }
+    }
+
     /** Optional: search suggestions while typing. Blocking. Empty list on any failure. */
     public static List<String> suggest(String prefix) {
         List<String> l = new ArrayList<String>();
@@ -159,6 +193,7 @@ public final class Ytm {
             JSONObject c = new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", v).put("hl", "es").put("gl", "ES");
             JSONObject b = new JSONObject().put("context", new JSONObject().put("client", c)).put(key, q);
             if (params.length() > 0) b.put("params", params);
+            if (path.equals("next")) b.put("enablePersistentPlaylistPanel", true).put("isAudioOnly", true);
             body = b.toString();
         } catch (JSONException e) { throw new IOException(e.toString()); }
         Map<String, String> h = new LinkedHashMap<String, String>();

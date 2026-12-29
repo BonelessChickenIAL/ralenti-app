@@ -289,7 +289,7 @@ public final class YtPlay {
     }
 
     /** El buscador y la sesión no escriben igual los títulos: mayúsculas, acentos, "(feat. ...)". */
-    static boolean same(String name, String title) {
+    public static boolean same(String name, String title) {
         int i = name.indexOf('\n');
         String a = plain(i < 0 ? name : name.substring(0, i)), b = plain(title);
         return a.length() > 0 && b.length() > 0 && (a.equals(b) || Math.min(a.length(), b.length()) > 3 && (a.startsWith(b) || b.startsWith(a)));

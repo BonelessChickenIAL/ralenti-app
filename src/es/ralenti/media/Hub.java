@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
+import android.media.session.MediaSession;
 import android.media.session.MediaSessionManager;
 import android.media.session.PlaybackState;
 import android.net.Uri;
@@ -86,20 +87,106 @@ public final class Hub implements MediaSessionManager.OnActiveSessionsChangedLis
         for (int i = 0; i < list.size(); i++) try { list.get(i).unregisterCallback(cbs.get(i)); } catch (RuntimeException e) { /* sesión muerta */ }
         list.clear();
         cbs.clear();
+        songsOf = null;
+        blink();
         if (l != null) for (MediaController k : l) {
             if (k.getPackageName().equals(c.getPackageName())) continue;
-            MediaController.Callback cb = new MediaController.Callback() {
-                @Override public void onPlaybackStateChanged(PlaybackState s) { publish(); }
-                @Override public void onMetadataChanged(MediaMetadata d) { publish(); }
-                @Override public void onSessionDestroyed() { refresh(); }
-            };
-            try { k.registerCallback(cb, App.ui); } catch (RuntimeException e) { continue; }
-            list.add(k);
-            cbs.add(cb);
+            watch(k);
         }
         merge();
         publish();
     }
+
+    private boolean watch(final MediaController k) {
+        MediaController.Callback cb = new MediaController.Callback() {
+            @Override public void onPlaybackStateChanged(PlaybackState s) { publish(); }
+            @Override public void onMetadataChanged(MediaMetadata d) { publish(); }
+            @Override public void onQueueChanged(List<MediaSession.QueueItem> l) { if (k == cur) { songs = l; songsOf = k; queued++; publish(); } }
+            @Override public void onSessionDestroyed() {
+                int i = list.indexOf(k);
+                if (i >= 0) { list.remove(i); cbs.remove(i); }
+                if (k == eyeing) blink();
+                refresh();
+            }
+        };
+        try { k.registerCallback(cb, App.ui); } catch (RuntimeException e) { return false; }
+        list.add(k);
+        cbs.add(cb);
+        return true;
+    }
+
+    // ---- sin el permiso de ver la música ----
+    private android.media.browse.MediaBrowser eye;
+    private MediaController eyeing;
+    private String eyeFor = "";
+    private long eyeAt;
+
+    /**
+     * Sin ese permiso aún se le puede preguntar a la propia app, como hace Android Auto. Morphe 2.4 y otras contestan;
+     * las que no, dicen que no enseguida y todo sigue como estaba.
+     */
+    public void peek(final String pkg) {
+        if (allowed(c) || of(pkg) != null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (eyeFor.equals(pkg) && now - eyeAt < 30000) return;
+        blink();
+        ComponentName s = YtPlay.service(c, pkg);
+        if (s == null) return;
+        eyeFor = pkg;
+        eyeAt = now;
+        final android.media.browse.MediaBrowser[] me = new android.media.browse.MediaBrowser[1];
+        try {
+            me[0] = eye = new android.media.browse.MediaBrowser(c, s, new android.media.browse.MediaBrowser.ConnectionCallback() {
+                @Override public void onConnected() {
+                    if (me[0] != eye) return;
+                    try {
+                        MediaController k = new MediaController(c, me[0].getSessionToken());
+                        if (watch(k)) eyeing = k;
+                    } catch (RuntimeException e) { blink(); }
+                    publish();
+                }
+                @Override public void onConnectionFailed() { if (me[0] == eye) eye = null; }
+            }, null);
+            eye.connect();
+        } catch (RuntimeException e) { eye = null; }
+    }
+
+    private void blink() {
+        android.media.browse.MediaBrowser b = eye;
+        MediaController k = eyeing;
+        eye = null;
+        eyeing = null;
+        int i = k == null ? -1 : list.indexOf(k);
+        if (i >= 0) { try { k.unregisterCallback(cbs.get(i)); } catch (RuntimeException e) { /* sesión muerta */ } list.remove(i); cbs.remove(i); }
+        if (b != null) try { b.disconnect(); } catch (RuntimeException e) { /* ya estaba suelto */ }
+    }
+
+    // ---- canciones de lo que suena ----
+    private List<MediaSession.QueueItem> songs;
+    private MediaController songsOf;
+    public int queued;                      // cambia cuando la app cambia su cola
+
+    /** Cola que publica la app que suena; vacía si no la enseña. */
+    public List<MediaSession.QueueItem> songs() {
+        if (ownLast || cur == null) return new ArrayList<MediaSession.QueueItem>();
+        if (songsOf != cur) {
+            songsOf = cur;
+            try { songs = cur.getQueue(); } catch (RuntimeException e) { songs = null; }
+        }
+        return songs == null ? new ArrayList<MediaSession.QueueItem>() : songs;
+    }
+
+    public CharSequence songsTitle() {
+        try { return ownLast || cur == null ? null : cur.getQueueTitle(); } catch (RuntimeException e) { return null; }
+    }
+
+    /** Identificador de la que suena dentro de la cola, o -1. */
+    public long songNow() {
+        PlaybackState s = ownLast || cur == null ? null : cur.getPlaybackState();
+        return s == null ? -1 : s.getActiveQueueItemId();
+    }
+
+    public void jump(long id) { if (!ownLast && cur != null) cur.getTransportControls().skipToQueueItem(id); }
 
     public MediaController of(String pkg) {
         for (MediaController k : list) if (k.getPackageName().equals(pkg)) return k;
@@ -193,6 +280,7 @@ public final class Hub implements MediaSessionManager.OnActiveSessionsChangedLis
         else if (own.playing || own.busy) ownLast = true;
         else if (ext) ownLast = false;
         m.live = false;
+        m.listed = ownLast ? own.mode == Player.LOCAL : cur != null && (Apps.isYtm(cur.getPackageName()) || !songs().isEmpty());
         m.fm = ownLast && own.mode == Player.FM ? own.fm.khz : 0;
         m.fmFav = m.fm > 0 && own.fm.isFav(m.fm);
         m.fmFound = own.fm.scanning ? own.fm.found : -1;

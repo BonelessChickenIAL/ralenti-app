@@ -13,7 +13,7 @@ Para funcionar, pide datos a estos servicios. Como cualquier página web, todos 
 | DGT | Nada tuyo: se baja la lista de toda España | Con una ruta puesta |
 | radio-browser.info y la emisora que elijas | Nada más que la petición | Al abrir la radio por internet |
 | gstatic.com y msftconnecttest.com | Nada más que la petición | Para saber si hay internet y qué hora es |
-| YouTube Music (Google) | Lo que escribes en el buscador de música, sin tu cuenta | Al escribir y al buscar |
+| YouTube Music (Google) | Lo que escribes en el buscador de música, o la lista de la que quieres ver las canciones, sin tu cuenta | Al escribir, al buscar y al abrir las canciones de una lista |
 | GitHub | Nada más que la petición | Cada seis horas de uso, para ver si hay versión nueva; cada tres días, para saber si hay que dejar de usar algún servicio; y al actualizar |
 
 ## Permisos

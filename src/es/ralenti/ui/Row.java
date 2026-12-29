@@ -13,6 +13,7 @@ public final class Row {
     public int side = -1;               // icono pulsable a la derecha
     public boolean on;                  // interruptor, paso hecho, favorito o fila activa
     public Object arg;
+    public String thumb = "";           // carátula que se baja aparte
 
     public Row(String key, String title) { this.key = key; this.title = title; }
 
@@ -23,5 +24,6 @@ public final class Row {
     public Row bmp(Bitmap b) { bmp = b; return this; }
     public Row side(int i) { side = i; return this; }
     public Row on(boolean b) { on = b; return this; }
+    public Row thumb(String s) { thumb = s == null ? "" : s; return this; }
     public Row arg(Object o) { arg = o; return this; }
 }

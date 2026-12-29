@@ -46,25 +46,30 @@ public final class MusicView extends Pane {
     private void tall(Canvas c, Model m) {
         float art = Math.min(w, h - 252);
         cover(c, m, 0, 0, w, art);
+        songs(c, m, 0, 0, w, art);
         source(c, m, 14, 14, w - (m.fm > 0 || m.canTunes ? 84 : 28));
         if (m.fm > 0) star(c, m, w - 38, 38); else tunes(c, m, w - 38, 38);
         float y = art + 34;
         boolean idle = !m.active;
         boolean ask = idle && m.blind;
-        String title = dialing ? dialed() : ask ? "Falta un permiso" : idle ? "Nada sonando" : m.title;
+        String title = dialing ? dialed() : ask ? blind(m) : idle ? "Nada sonando" : m.title;
         // Con la música estrecha sobra alto: el título puede ocupar dos líneas.
         if (w < 300 && h - 172 - y > 60) y += wrap(c, title, 24, y, 25, true, W, LEFT, w - 48, 2) - 32;
         else text(c, title, 24, y, 27, true, W, LEFT, w - 48);
-        String sub = dialing ? "Suelta para oírla" : m.note.length() > 0 ? m.note : ask ? "Toca aquí para ver la canción" : idle ? (m.srcName.length() > 0 ? "Toca play para seguir" : "Elige qué quieres escuchar") : m.artist;
+        String sub = dialing ? "Suelta para oírla" : m.note.length() > 0 ? m.note : ask ? "Toca aquí para ver título y carátula" : idle ? (m.srcName.length() > 0 ? "Toca play para seguir" : "Elige qué quieres escuchar") : m.artist;
         text(c, sub, 24, y + 29, 19, false, m.note.length() > 0 || ask ? 0xFFFFD08A : SOFT, LEFT, w - 48);
         if (ask) hit(A.ALLOW, null, 0, art - 10, w, 84);
         bar(c, m, 24, h - 146, w - 48);
         controls(c, m, w / 2, h - 58, Math.min(92, w / 2 - 38));
     }
 
+    /** Sin el permiso para ver qué suena, la música va igual: que no parezca una avería. */
+    private static String blind(Model m) { return m.sounding ? "Sonando en " + m.srcName : m.srcName; }
+
     private void wide(Canvas c, Model m) {
         float art = Math.min(h, w * 0.4f);
         cover(c, m, 0, 0, art, h);
+        songs(c, m, 0, 0, art, h);
         float x = art + 28, ww = w - x - 24, y = Math.max(96, h * 0.36f);
         source(c, m, x - 10, 14, ww + (m.canTunes ? -46 : 10));
         star(c, m, art - 38, 38);
@@ -72,8 +77,8 @@ public final class MusicView extends Pane {
         boolean idle = !m.active;
         boolean ask = idle && m.blind;
         if (ask) hit(A.ALLOW, null, x - 10, y - 24, ww + 20, 80);
-        text(c, dialing ? dialed() : ask ? "Falta un permiso" : idle ? "Nada sonando" : m.title, x, y + 14, 27, true, W, LEFT, ww);
-        text(c, dialing ? "Suelta para oírla" : m.note.length() > 0 ? m.note : ask ? "Toca aquí para ver la canción" : idle ? "Toca play para seguir" : m.artist, x, y + 42, 19, false, ask ? 0xFFFFD08A : SOFT, LEFT, ww);
+        text(c, dialing ? dialed() : ask ? blind(m) : idle ? "Nada sonando" : m.title, x, y + 14, 27, true, W, LEFT, ww);
+        text(c, dialing ? "Suelta para oírla" : m.note.length() > 0 ? m.note : ask ? "Toca aquí para ver título y carátula" : idle ? "Toca play para seguir" : m.artist, x, y + 42, 19, false, ask ? 0xFFFFD08A : SOFT, LEFT, ww);
         bar(c, m, x, y + 66, ww);
         controls(c, m, x + ww / 2, h - 52, 88);
     }
@@ -84,6 +89,15 @@ public final class MusicView extends Pane {
         dot(c, x, y, 24, isPressed(A.FM_STAR, null) ? 0xE6303A40 : 0xB3101619);
         if (m.fmFav) solid(c, Icons.STAR, x, y, 23, 0xFFFFC65C); else icon(c, Icons.STAR, x, y, 23, W);
         hit(A.FM_STAR, null, x - 34, y - 34, 68, 68);
+    }
+
+    /** Tocar la carátula enseña las canciones de la lista que suena. */
+    private void songs(Canvas c, Model m, float x, float y, float ww, float hh) {
+        if (!m.listed || !m.active || m.fm > 0) return;
+        float cx = x + ww - 38, cy = y + hh - 40;
+        dot(c, cx, cy, 24, isPressed(A.COVER, null) ? 0xE6303A40 : 0xB3101619);
+        icon(c, Icons.LIST, cx, cy, 23, W);
+        hit(A.COVER, null, x, y, ww, hh);
     }
 
     /** Buscar canciones y listas sin salir de aquí. */
@@ -218,7 +232,7 @@ public final class MusicView extends Pane {
         dot(c, cx, cy, pr ? 39 : 42, W);
         if (m.busy) {
             for (int i = -1; i <= 1; i++) dot(c, cx + i * 14, cy, 4.2f, shown);
-        } else if (m.playing) solid(c, Icons.PAUSE, cx, cy, 32, shown); else solid(c, Icons.PLAY, cx + 2, cy, 32, shown);
+        } else if (m.playing || !m.active && m.blind && m.sounding) solid(c, Icons.PAUSE, cx, cy, 32, shown); else solid(c, Icons.PLAY, cx + 2, cy, 32, shown);
         hit(A.PLAY, null, cx - 48, cy - 48, 96, 96);
         skip(c, A.PREV, Icons.PREV, cx - gap, cy);
         skip(c, A.NEXT, Icons.NEXT, cx + gap, cy);
@@ -247,13 +261,17 @@ public final class MusicView extends Pane {
         hit(A.MUSIC_BACK, null, 0, 0, w, 74);
     }
 
+    /** Deja a la vista la fila i, con una por encima. */
+    public void show(int i) { resetScroll(); scroll = Math.max(0, (i - 1) * 72); }
+
     private void row(Canvas c, Row q, float y, float rh) {
         if (q.type == Row.HEADER) { text(c, q.title, 24, y + rh - 14, 17, true, SOFT, LEFT, w - 40); return; }
         if (q.type == Row.NOTE) { wrap(c, q.title, 24, y + 28, 18, false, SOFT, LEFT, w - 48, 4); return; }
         if (isPressed(A.MUSIC_ROW, q)) box(c, 8, y + 2, w - 16, rh - 4, 18, 0x1FFFFFFF);
         else if (q.on && q.side != Icons.STAR) box(c, 8, y + 2, w - 16, rh - 4, 18, 0x14FFFFFF);
         float x = 24;
-        if (q.bmp != null) { image(c, q.bmp, x, y + rh / 2 - 21, 42, 42, 10); x += 58; }
+        Bitmap b = q.bmp != null ? q.bmp : q.thumb.length() > 0 ? host.model().thumbs.get(q.thumb) : null;
+        if (b != null) { image(c, b, x, y + rh / 2 - 21, 42, 42, 10); x += 58; }
         else if (q.icon >= 0) { dot(c, x + 21, y + rh / 2, 21, 0x24FFFFFF); icon(c, q.icon, x + 21, y + rh / 2, 23, W); x += 58; }
         float max = w - x - (q.side >= 0 ? 66 : 20);
         boolean two = q.sub.length() > 0;

@@ -2,6 +2,7 @@ package es.ralenti;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
@@ -9,6 +10,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import es.ralenti.car.Apps;
+import es.ralenti.media.Ytm;
 
 /** Compartir una lista desde Spotify o YouTube Music la deja puesta para el arranque. */
 public final class ShareActivity extends Activity {
@@ -17,7 +19,9 @@ public final class ShareActivity extends Activity {
         String t = getIntent() == null ? null : getIntent().getStringExtra(Intent.EXTRA_TEXT);
         String[] r = parse(t == null ? "" : t);
         String msg;
-        if (r == null) msg = "No reconozco esa lista. Compártela desde Spotify o YouTube Music.";
+        boolean save = getIntent() != null && getIntent().getComponent() != null && getIntent().getComponent().getClassName().endsWith("ShareSave");
+        if (save) msg = save(r);
+        else if (r == null) msg = "No reconozco esa lista. Compártela desde Spotify o YouTube Music.";
         else {
             if (r[0].equals(Apps.YTM)) r[0] = Apps.ytm(this);
             Prefs p = new Prefs(this);
@@ -27,6 +31,22 @@ public final class ShareActivity extends Activity {
         }
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
         finish();
+    }
+
+    /** Guarda la lista o la canción entre las favoritas de Ralentí. */
+    private String save(String[] r) {
+        if (r == null || !r[0].equals(Apps.YTM)) return "Solo puedo guardar canciones y listas de YouTube Music.";
+        Uri u = Uri.parse(r[1]);
+        Ytm.Hit h = new Ytm.Hit();
+        String v = u.getQueryParameter("v"), l = u.getQueryParameter("list"), t = getIntent().getStringExtra(Intent.EXTRA_SUBJECT);
+        if (l != null && !l.startsWith("RD") || v == null) { h.kind = Ytm.LIST; h.list = l; } else { h.kind = Ytm.SONG; h.video = v; }
+        if (t == null || t.trim().length() == 0) t = getIntent().getStringExtra(Intent.EXTRA_TITLE);
+        boolean named = t != null && t.trim().length() > 0;
+        h.title = named ? t.trim().replace('\n', ' ') : h.kind == Ytm.LIST ? "Lista guardada" : "Canción guardada";
+        h.sub = h.kind == Ytm.LIST ? "Lista" : "Canción";
+        if (Ytm.Hit.from(h.save()) == null) return "No reconozco esa lista.";
+        App.ctl().keep(h, named);
+        return "Guardada en Ralentí: " + h.title;
     }
 
     /** {paquete, enlace que empieza a sonar solo} o null. */

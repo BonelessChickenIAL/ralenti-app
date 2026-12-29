@@ -10,18 +10,18 @@ Pesa 1,3 MB, funciona desde Android 5 y está pensado para las pantallas baratas
 
 ## Descargar
 
-1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.10, 1,3 MB).
+1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.11, 1,3 MB).
 2. Cópialo a un USB y ábrelo desde el explorador de archivos de la pantalla.
 3. Sigue la [guía de instalación](docs/instalar.md).
 
 Prepárala con el coche parado.
 
-<sub>SHA-256: `7d38a609c14b5cbc36b4ea9afd00a52bb277a3ab5c5134b4865291873af2b454`</sub>
+<sub>SHA-256: `145a57ade9ec2cb8a92f31a4a8c63ced7f452f75efdda58ceaf231ac902833e6`</sub>
 
 ## Qué hace
 
 - **Música:** controla Spotify, YouTube Music y otras apps, lo que suena en el móvil por Bluetooth y las canciones de un USB. Al arrancar sigue con lo último que sonaba.
-- **Buscador de YouTube Music:** canciones, listas y álbumes desde el propio panel, con favoritas. Funciona con la app oficial y con las modificadas, como Morphe.
+- **Buscador de YouTube Music:** canciones, listas y álbumes desde el propio panel, con tus listas, favoritas y las canciones de lo que suena. Funciona con la app oficial y con las modificadas, como Morphe.
 - **Mapa y rutas dentro de la app:** buscador, voz, alternativas, desvíos y vista inclinada. En España avisa de cortes y accidentes de la DGT.
 - **Mapa sin internet:** guarda tu zona o una ruta entera.
 - **Radio FM con la antena del coche** y emisoras por internet, con favoritas.
