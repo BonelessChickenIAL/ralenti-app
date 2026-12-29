@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.12
+- **Optimizar la pantalla**, al final de Ajustes: espacio libre, temperatura si la pantalla la da, y las apps que has instalado, con consejo sobre cuáles podrías quitar. No quita nada sin el aviso de Android.
+- **Modo ligero:** el mapa va plano y se redibuja como mucho la mitad de veces.
+
 ## 1.11
 - **Tus listas:** al tocar YouTube Music en la lista de fuentes salen tus listas, tus favoritas y lo último que has puesto.
 - **Canciones de la lista:** toca la carátula para verlas, con la que suena marcada, y salta a cualquiera.

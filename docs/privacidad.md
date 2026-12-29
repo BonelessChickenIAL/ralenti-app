@@ -25,6 +25,8 @@ Para funcionar, pide datos a estos servicios. Como cualquier página web, todos 
 | Acceso a notificaciones | Android lo exige para controlar la música de otras apps. Ralentí no lee las notificaciones. |
 | Bluetooth y Wi-Fi | Conectar con el móvil |
 | Mostrarse sobre otras apps | Volver solo al mapa y, si lo activas, tapar YouTube Music mientras se abre |
+| Pedir que se quite una app | Optimizar la pantalla. Android pregunta siempre |
+| Datos de uso (opcional) | Saber qué apps no abres. No sale de la pantalla |
 | Instalar apps | El botón Actualizar. Solo instala Ralentí, con la misma firma |
 | Arrancar al encender | Aparecer con el coche |
 

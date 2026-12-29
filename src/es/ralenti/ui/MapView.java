@@ -47,6 +47,7 @@ public final class MapView extends Pane implements TileStore.Listener {
 
     // Inclinación: 0 es a vista de pájaro
     private static final float LEAN = 52;
+    public boolean light;                          // modo ligero: plano y a la mitad de fotogramas
     public boolean tilt = true;                     // inclinar al girar el mapa con la marcha
     private float pitch, pitchTo, anchor = 0.5f;    // anchor: a qué altura de la pantalla va el coche
     private boolean userPitch, north;
@@ -163,7 +164,7 @@ public final class MapView extends Pane implements TileStore.Listener {
         invalidate();
     }
 
-    private boolean lean() { return headingUp && tilt; }
+    private boolean lean() { return headingUp && tilt && !light; }
 
     /** ¿Lo ha girado o inclinado la persona con los dedos? */
     public boolean turned() { return !follow && (Math.abs(Geo.turn(0, bearing)) > 1 || pitch > 1); }
@@ -241,7 +242,7 @@ public final class MapView extends Pane implements TileStore.Listener {
         c.scale(u, u);
         chrome(c, n);
         c.restore();
-        if (again) postInvalidateDelayed(FRAME);
+        if (again) postInvalidateDelayed(light && mode == 0 ? FRAME * 2 : FRAME);
         else if (store.waiting()) postInvalidateDelayed(9000);
     }
 

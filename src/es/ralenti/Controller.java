@@ -33,6 +33,7 @@ import es.ralenti.car.CarBox;
 import es.ralenti.car.Gazetteer;
 import es.ralenti.car.Guide;
 import es.ralenti.car.PhoneLink;
+import es.ralenti.car.Tidy;
 import es.ralenti.map.Geo;
 import es.ralenti.map.Nav;
 import es.ralenti.map.Place;
@@ -124,6 +125,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         ui = a;
         if (guide.known) a.map.setStart(guide.lat, guide.lon);
         a.map.tilt = prefs.b("tilt", true);
+        a.map.light = prefs.b("light", false);
         a.map.headingUp = m.nav.driving ? navUp : prefs.b("headingUp", false);
         if (!prefs.b("ready", false)) openPage("setup", false);
         show();
@@ -149,6 +151,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             App.ui.removeCallbacks(tick);
             App.ui.postDelayed(tick, 1000);
             updater.resume();
+            if (page.equals("tidy")) tidy();
             if (page.equals("permit") && Hub.allowed(c)) { if (parent.equals("setup")) openPage("setup", false); else closeStage(); }
             if (Http.REPO.length() > 0) updater.look();
             if (m.stage == Model.PAGE) rebuild();
@@ -1569,8 +1572,9 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (sub) parent = was ? parent : page;
         boolean same = p.equals(page) && keep;
         page = p;
-        m.pageBack = sub || p.equals("info") || p.equals("test");
-        if (p.equals("info") || p.equals("test")) parent = "settings";
+        m.pageBack = sub || p.equals("info") || p.equals("tidy") || p.equals("test");
+        if (p.equals("tidy")) tidy();
+        if (p.equals("info") || p.equals("tidy") || p.equals("test")) parent = "settings";
         rebuild();
         if (!same) stage(Model.PAGE, p.equals("phone") ? A.PHONE : A.SETTINGS);
         else show();
@@ -1676,6 +1680,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             r.add(new Row("setup", "Repetir la puesta a punto").icon(Icons.REFRESH).side(Icons.CHEV));
             r.add(new Row("test", "Probar la conexión").icon(Icons.WIFI).side(Icons.CHEV));
             r.add(new Row("info", "Datos de la pantalla").icon(Icons.INFO).side(Icons.CHEV));
+            r.add(new Row("tidy", "Optimizar la pantalla").sub("Rendimiento y apps que sobran").icon(Icons.WRENCH).side(Icons.CHEV));
         } else if (page.equals("pickBoot")) {
             m.pageTitle = "Música al arrancar";
             String cur = prefs.s("bootPlay", "last");
@@ -1725,7 +1730,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             for (Check k : checks) if (k.done && !k.ok) r.add(new Row("", k.name + ": " + k.text).type(Row.NOTE).on(true));
             r.add(new Row("again", "Probar otra vez").icon(Icons.REFRESH));
             r.add(new Row("", "Con una foto de esta lista sé qué falla.").type(Row.NOTE));
-        } else if (page.equals("info")) {
+        } else if (page.equals("tidy")) tidyPage(r);
+        else if (page.equals("info")) {
             m.pageTitle = "Datos de la pantalla";
             r.add(new Row("test", "Probar la conexión").sub("Mira uno por uno los servicios que usa el mapa").icon(Icons.WIFI).side(Icons.CHEV));
             ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
@@ -1781,6 +1787,55 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     /** Programas que por el nombre llevan la radio, con su versión: con esto se sabe cómo hablarles. */
+    // ==== optimizar ====
+    private Tidy.Report report;
+
+    private void tidy() {
+        final java.util.Map<String, String> need = new java.util.HashMap<String, String>();
+        for (String p : Apps.players(c)) if (("app:" + p).equals(prefs.s("lastSource", "")) || p.equals(Apps.ytm(c)) && !p.equals(Apps.YTM)) need.put(p, "La usas para la música");
+        String boot = prefs.s("bootPlay", "last");
+        if (boot.startsWith("app:")) need.put(boot.substring(4), "Suena al arrancar");
+        for (int w : new int[]{Apps.RADIO, Apps.BLUETOOTH, Apps.AUTO}) { String id = role(w); if (id != null) need.put(id.split("/")[0], "Ralentí la abre desde sus botones"); }
+        final boolean home = isHome();
+        App.io.execute(new Runnable() { public void run() {
+            Tidy.Report t = null;
+            try { t = Tidy.scan(c, need, home); } catch (RuntimeException e) { /* se dice en la página */ } catch (OutOfMemoryError e) { /* se dice en la página */ }
+            final Tidy.Report f = t == null ? new Tidy.Report() : t;
+            App.ui.post(new Runnable() { public void run() { report = f; if (page.equals("tidy")) rebuild(); } });
+        } });
+    }
+
+    private void tidyPage(List<Row> r) {
+        m.pageTitle = "Optimizar la pantalla";
+        r.add(new Row("", "Rendimiento").type(Row.HEADER));
+        r.add(new Row("light", "Modo ligero").sub("El mapa va plano y se mueve menos fino").icon(Icons.MAP).type(Row.SWITCH).on(prefs.b("light", false)));
+        float an = Settings.Global.getFloat(c.getContentResolver(), Settings.Global.TRANSITION_ANIMATION_SCALE, 1);
+        r.add(new Row("anim", "Animaciones de Android").sub(an > 0.5f ? "Más cortas, y las apps parecen abrirse antes" : "Ya están acortadas").icon(an > 0.5f ? Icons.CLOCK : Icons.CHECK).value(an == 0 ? "Quitadas" : an > 0.5f ? "Normales" : "Cortas"));
+        Tidy.Report t = report;
+        if (t == null) { r.add(new Row("", "Mirando las apps…").type(Row.NOTE)); return; }
+        boolean low = t.total > 0 && (t.free < 1000000000L || t.free < t.total / 10);
+        if (t.total > 0) r.add(new Row("storage", "Espacio libre").sub(low ? "Con tan poco, Android va a tirones" : "Va sobrado").icon(low ? Icons.WARN : Icons.CHECK).value(Tidy.bytes(t.free) + " de " + Tidy.bytes(t.total)));
+        if (t.heat > 0) r.add(new Row("", "Procesador").sub(t.heat >= 80 ? "Muy caliente: puede ir más lento para enfriarse" : "Temperatura normal").icon(t.heat >= 80 ? Icons.WARN : Icons.CHECK).value(t.heat + " °C"));
+        if (t.boots > 0) r.add(new Row("", t.boots == 1 ? "Una de tus apps arranca sola al encender" : t.boots + " de tus apps arrancan solas al encender").type(Row.NOTE));
+        int kind = -1;
+        for (Tidy.App a : t.apps) {
+            if (a.kind != kind) { kind = a.kind; r.add(new Row("", kind == Tidy.DROP ? "Podrías quitar" : kind == Tidy.YOURS ? "Tú decides" : "Mejor no tocar").type(Row.HEADER)); }
+            String s = a.why.length() > 0 ? a.why : a.boot ? "Arranca sola al encender" : "";
+            r.add(new Row("tidyapp", a.label).sub(s).icon(Icons.APPS).bmp(a.icon).value(a.size > 0 ? Tidy.bytes(a.size) : "").arg(a));
+        }
+        if (t.apps.isEmpty()) r.add(new Row("", "No hay apps instaladas por ti, así que no sobra ninguna.").type(Row.NOTE));
+        else r.add(new Row("", "Toca una app para quitarla. Android te pregunta antes.").type(Row.NOTE));
+        if (!t.usage && !t.apps.isEmpty()) r.add(new Row("usage", "Ver cuáles no usas").sub("Pide un permiso. Es opcional").icon(Icons.CLOCK).side(Icons.OPEN));
+        if (t.factory > 0) r.add(new Row("", "Las " + t.factory + " de fábrica no salen: la cámara, la radio o el volante pueden depender de ellas.").type(Row.NOTE));
+    }
+
+    private void remove(Tidy.App a) {
+        if (m.nav.driving) { toast("Termina la ruta antes de quitar apps"); return; }
+        Uri u = Uri.parse("package:" + a.pkg);
+        if (a.kind == Tidy.KEEP) { toast(a.why); sys(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u)); return; }
+        if (!sys(new Intent(Intent.ACTION_DELETE, u)) && !sys(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, u))) toast("Esta pantalla no deja quitarla desde aquí");
+    }
+
     private String radios() {
         List<String> l = new ArrayList<String>();
         try {
@@ -1865,6 +1920,22 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             back();
             return;
         }
+        if (k.equals("light")) {
+            boolean on = !prefs.b("light", false);
+            prefs.set("light", on);
+            if (ui != null) { ui.map.light = on; if (ui.map.follow) ui.map.recenter(); }
+            rebuild();
+            return;
+        }
+        if (k.equals("tidyapp")) { remove((Tidy.App) q.arg); return; }
+        if (k.equals("usage")) { if (!sys(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))) toast("Esta pantalla esconde ese permiso"); return; }
+        if (k.equals("storage")) { if (!sys(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))) toast("Mira en Ajustes de Android, Almacenamiento"); return; }
+        if (k.equals("anim")) {
+            if (Settings.Global.getInt(c.getContentResolver(), Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 0 || !sys(new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)))
+                toast("Primero activa las opciones de desarrollador: Ajustes de Android, Información, y toca siete veces el número de compilación");
+            else toast("Busca las tres escalas de animación y ponlas en 0,5x");
+            return;
+        }
         if (k.equals("cover")) {
             boolean on = !prefs.b("cover", false);
             prefs.set("cover", on);
@@ -1875,7 +1946,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (k.equals("update")) { if (m.nav.driving) toast("Termina la ruta antes de actualizar"); else { updater.start(); rebuild(); } return; }
         if (zoneRow(q)) return;
         if (k.equals("test") || k.equals("again")) { check(); if (k.equals("test")) openPage("test", false); else rebuild(); return; }
-        if (k.startsWith("pick") || k.equals("info") || k.equals("setup") || k.equals("offline")) { openPage(k, false); return; }
+        if (k.startsWith("pick") || k.equals("info") || k.equals("tidy") || k.equals("setup") || k.equals("offline")) { openPage(k, false); return; }
         if (k.equals("perms")) {
             if (ui != null && Build.VERSION.SDK_INT >= 23) {
                 if (Guide.allowed(c) && storage()) return;

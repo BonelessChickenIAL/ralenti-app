@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="es.ralenti"
-    android:versionCode="15"
-    android:versionName="1.11"
+    android:versionCode="16"
+    android:versionName="1.12"
     android:installLocation="internalOnly">
 
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="28" />
@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Optimizar: pedir a Android que quite una app, y ver cuáles no se usan si la persona lo permite -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <!-- Botón «Actualizar» -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />

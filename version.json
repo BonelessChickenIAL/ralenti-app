@@ -1,9 +1,9 @@
 {
- "code": 15,
- "name": "1.11",
- "sha256": "145a57ade9ec2cb8a92f31a4a8c63ced7f452f75efdda58ceaf231ac902833e6",
- "size": 1279892,
+ "code": 16,
+ "name": "1.12",
+ "sha256": "28c3c6d40525e8675cd18cfaf2938be715b6db76dc273eb6bd50bcbd196f654c",
+ "size": 1288084,
  "minSdk": 21,
- "apk": "descargas/Ralenti-1.11.apk",
- "notes": "Tus listas y las canciones de lo que suena, tocando la carátula"
+ "apk": "descargas/Ralenti-1.12.apk",
+ "notes": "Optimizar la pantalla: modo ligero y qué apps te sobran"
 }

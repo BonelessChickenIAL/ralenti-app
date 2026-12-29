@@ -10,13 +10,13 @@ Pesa 1,3 MB, funciona desde Android 5 y está pensado para las pantallas baratas
 
 ## Descargar
 
-1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.11, 1,3 MB).
+1. Baja **[Ralenti.apk](https://github.com/BonelessChickenIAL/ralenti-app/raw/main/descargas/Ralenti.apk)** (versión 1.12, 1,3 MB).
 2. Cópialo a un USB y ábrelo desde el explorador de archivos de la pantalla.
 3. Sigue la [guía de instalación](docs/instalar.md).
 
 Prepárala con el coche parado.
 
-<sub>SHA-256: `145a57ade9ec2cb8a92f31a4a8c63ced7f452f75efdda58ceaf231ac902833e6`</sub>
+<sub>SHA-256: `28c3c6d40525e8675cd18cfaf2938be715b6db76dc273eb6bd50bcbd196f654c`</sub>
 
 ## Qué hace
 

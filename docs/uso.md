@@ -101,6 +101,19 @@ La primera vez, Android 8 y posteriores piden permiso para que Ralentí instale 
 
 Un punto en **Ajustes** avisa de que hay versión nueva. No se instala nada si no lo tocas tú.
 
+## Optimizar la pantalla
+
+![Optimizar la pantalla](img/g-optimizar.png)
+
+Está al final de **Ajustes**.
+
+- **Modo ligero:** el mapa va plano y se redibuja como mucho la mitad de veces. Úsalo si el mapa va a tirones.
+- **Animaciones de Android:** te lleva a donde se acortan. No cambia la velocidad real, pero las apps parecen abrirse antes.
+- **Espacio libre:** avisa si queda poco.
+- **Tus apps:** separa las que podrías quitar, las que decides tú y las que es mejor no tocar. Al tocar una, Android pregunta antes de quitarla.
+
+Las apps de fábrica no salen, porque la cámara, la radio o el volante pueden depender de ellas. Ralentí no cierra apps para «liberar memoria»: Android las vuelve a abrir y suele gastar más.
+
 ## Si algo no va
 
 | Qué pasa | Qué hacer |
