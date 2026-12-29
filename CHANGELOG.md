@@ -1,5 +1,13 @@
 # Cambios
 
+## 1.13
+- **Cambiar de lado:** el botón de las dos flechas, bajo el reloj, pasa el mapa a la izquierda y la música a la derecha. Se recuerda al apagar.
+- **Aleatorio:** botón sobre la carátula, para YouTube Music, tu música y las apps que lo permiten.
+- **La siguiente canción:** mantén pulsada la carátula para ver cuál viene.
+- **Música en grande:** la carátula ocupa todo el fondo, en vez de quedar recortada a un lado.
+- **Animaciones** al abrir y cambiar de sitio, con un interruptor en Ajustes. El modo ligero las quita.
+- Al elegir una fuente, si hay que abrir la app, Ralentí vuelve siempre sola.
+
 ## 1.12
 - **Optimizar la pantalla**, al final de Ajustes: espacio libre, temperatura si la pantalla la da, y las apps que has instalado, con consejo sobre cuáles podrías quitar. No quita nada sin el aviso de Android.
 - **Modo ligero:** el mapa va plano y se redibuja como mucho la mitad de veces.

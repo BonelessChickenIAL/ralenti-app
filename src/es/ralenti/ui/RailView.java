@@ -16,8 +16,14 @@ public final class RailView extends Pane {
         int[] ics = {Icons.MAP, Icons.PHONE, Icons.RADIO, Icons.CAR, Icons.APPS, Icons.GEAR};
         String[] names = {"Mapa", "Móvil", "Radio", "Auto", "Apps", "Ajustes"};
         int n = m.hasAuto ? 6 : 5;
-        float head = side ? 84 : 104;
-        if (side) text(c, m.clock, w / 2, 52, 28, true, t.text, CENTER, w - 6);
+        float head = side ? 122 : 104;
+        if (side) {
+            text(c, m.clock, w / 2, 46, 28, true, t.text, CENTER, w - 6);
+            // Cambiar de lado la música y el mapa
+            box(c, w / 2 - 25, 66, 50, 38, 19, isPressed(A.SWAP, null) ? t.line : t.raised);
+            icon(c, Icons.SWAP, w / 2, 85, 21, t.dim);
+            hit(A.SWAP, null, 0, 58, w, 58);
+        }
         else text(c, m.clock, 52, h / 2 + 10, 28, true, t.text, CENTER, 96);
         float room = (side ? h : w) - head - 8, step = room / n;
         int k = 0;

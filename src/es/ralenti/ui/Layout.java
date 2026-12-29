@@ -1,6 +1,6 @@
 package es.ralenti.ui;
 
-/** Reparto de la pantalla: música a la izquierda y mapa a la derecha. */
+/** Reparto de la pantalla: música a la izquierda y mapa a la derecha, o al revés. */
 public final class Layout {
     private Layout() {}
 
@@ -37,12 +37,13 @@ public final class Layout {
     }
 
     /** x, y, ancho y alto de la barra, la música y el mapa, en ese orden. */
-    public static int[] of(int w, int h, float u, int mus) {
+    public static int[] of(int w, int h, float u, int mus, boolean swap) {
         int bar = bar(w, h, u);
         if (h > w) {
             int map = h - bar - mus;
             return new int[]{0, h - bar, w, bar, 0, map, w, mus, 0, 0, w, map};
         }
+        if (swap) return new int[]{0, 0, bar, h, w - mus, 0, mus, h, bar, 0, w - bar - mus, h};
         return new int[]{0, 0, bar, h, bar, 0, mus, h, bar + mus, 0, w - bar - mus, h};
     }
 }

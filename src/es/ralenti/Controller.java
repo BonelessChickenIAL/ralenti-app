@@ -85,6 +85,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         guide = new Guide(c, prefs, m, this);
         car = new CarBox(c, this);
         car.open();
+        m.swap = prefs.b("swap", false);
         tunes = new Tunes(c, m, prefs, this);
         yt = new YtPlay(c, this);
         updater = new Updater(c, prefs, this);
@@ -126,6 +127,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (guide.known) a.map.setStart(guide.lat, guide.lon);
         a.map.tilt = prefs.b("tilt", true);
         a.map.light = prefs.b("light", false);
+        a.moves = moves();
         a.map.headingUp = m.nav.driving ? navUp : prefs.b("headingUp", false);
         if (!prefs.b("ready", false)) openPage("setup", false);
         show();
@@ -208,13 +210,21 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (guide.stale() && ui != null && ui.map.speed > 0) { ui.map.speed = 0; ui.map.invalidate(); }
     }
 
+    private boolean moves() { return prefs.b("motion", true) && !prefs.b("light", false); }
+
+    private String seen = "";               // lo que se veía, para animar solo cuando cambia
+
     private void show() {
         if (ui == null) return;
         boolean map = m.stage == Model.MAP;
+        String now = m.stage + (m.stage == Model.PAGE ? page : m.tunes ? "m" : "");
+        boolean fresh = seen.length() > 0 && !now.equals(seen);
+        seen = now;
         if (map != (ui.map.getVisibility() == View.VISIBLE)) ui.arrange();
         ui.map.setVisibility(map ? View.VISIBLE : View.INVISIBLE);
         ui.stage.setVisibility(map ? View.INVISIBLE : View.VISIBLE);
         ui.grip.setVisibility(map ? View.VISIBLE : View.INVISIBLE);
+        if (fresh) if (map) ui.enter(ui.map, 0.3f, 0); else ui.enter(ui.stage, 0, 28);
         ui.map.invalidate();
         ui.stage.invalidate();
         ui.music.invalidate();
@@ -262,6 +272,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             case A.SETTINGS: if (m.tab == A.SETTINGS) closeStage(); else openPage("settings", false); break;
             case A.AUTO: openAuto(); break;
 
+            case A.SWAP: m.swap = !m.swap; prefs.set("swap", m.swap); if (ui != null) { ui.arrange(); ui.grip.invalidate(); ui.enter(ui.music, 0.2f, 0); ui.enter(m.stage == Model.MAP ? ui.map : ui.stage, 0.2f, 0); } break;
             case A.SPLIT: prefs.set("split", (Integer) arg); if (ui != null) ui.split((Integer) arg); break;
             case A.PLAY: play(); break;
             case A.NEXT: next(); break;
@@ -273,6 +284,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             case A.MUSIC_SIDE: musicSide((Row) arg); break;
 
             case A.TUNES: openTunes(); break;
+            case A.SHUFFLE: hub.mix(); break;
+            case A.UP_NEXT: upNext(); break;
             case A.COVER: openList(hub.ownActive() ? "local" : "queue"); break;
             case A.HIT: hit((Ytm.Hit) arg); break;
             case A.HIT_FAV: tunes.favourite((Ytm.Hit) arg); break;
@@ -446,7 +459,21 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     }
 
     // ==== música ====
+    /** Enseña unos segundos qué canción viene. */
+    private void upNext() {
+        String[] n = hub.after();
+        m.after = n == null ? "No lo sé" : n[0];
+        m.afterBy = n == null ? m.srcName + " no lo dice" : n[1];
+        music();
+        App.ui.removeCallbacks(hideNext);
+        App.ui.postDelayed(hideNext, 5000);
+    }
+
+    private final Runnable hideNext = new Runnable() { public void run() { if (m.after.length() > 0) { m.after = ""; music(); } } };
+
     public void next() {
+        App.ui.removeCallbacks(hideNext);
+        m.after = "";
         if (hub.ownActive() && player.mode == Player.FM) player.fm.step(1);
         else if (hub.ownActive() && player.mode == Player.RADIO) { Radio.Station s = radio.step(player.url, 1); if (s != null) station(s); }
         else if (hub.ownActive()) player.next(); else hub.next();
@@ -556,7 +583,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
                 if (id != starting || heard(pkg)) return;
                 String l = prefs.s("link:" + pkg, "");
                 if (l.length() > 0) openLink(pkg, l, id);
-                else if (Apps.open(c, pkg)) watch(pkg, id, 0, auto);
+                else if (Apps.open(c, pkg)) { watch(pkg, id, 0); stuck(); }
             } }, 2500);
         } }, 3500);
     }
@@ -592,23 +619,27 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void openLink(String pkg, String uri, int id) {
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg);
         if (!Apps.start(c, i) && !Apps.open(c, pkg)) { m.note = "No puedo abrir la lista guardada"; music(); return; }
-        watch(pkg, id, 0, true);
+        watch(pkg, id, 0);
+        if (visible) stuck();
     }
 
     /** Vigila cada segundo: en cuanto suena, vuelve al mapa. */
-    private void watch(final String pkg, final int id, final int n, final boolean auto) {
+    private void watch(final String pkg, final int id, final int n) {
         App.ui.postDelayed(new Runnable() { public void run() {
             if (id != starting) return;
             if (heard(pkg)) { App.ui.postDelayed(new Runnable() { public void run() { if (id == starting) returnHome(); } }, 900); return; }
             MediaController k = hub.of(pkg);
             if (n == 4 || n == 9) { if (k != null) k.getTransportControls().play(); else hub.wake(pkg); }
-            if (n < 20) { watch(pkg, id, n + 1, auto); return; }
-            m.note = "";
-            if (!auto) return;              // la ha abierto la persona: se deja ahí para que elija
+            if (n < 20) { watch(pkg, id, n + 1); return; }
             returnHome();
             m.note = "No ha empezado. Toca play";      // se queda en esa app, parada
             music();
         } }, 1000);
+    }
+
+    /** Desde Android 10 una app no puede ponerse delante sola sin ese permiso. */
+    private void stuck() {
+        if (Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(c)) toast("Para que Ralentí vuelva sola, activa «Volver solo al mapa» en Ajustes, Repetir la puesta a punto");
     }
 
     private void returnHome() {
@@ -633,7 +664,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         if (!l.equals("fm")) fromSources = list.equals("sources");
         list = l;
         m.musicMode = Model.LIST;
-        if (ui != null) ui.music.resetScroll();
+        if (ui != null) { ui.music.resetScroll(); ui.enter(ui.music, 0.35f, 0); }
         if (l.equals("radio") && (radio.all.isEmpty() || radio.failed)) radio.load();
         if (l.equals("local")) loadSongs(null);
         if (l.equals("ytm")) tunes.library();
@@ -1657,6 +1688,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             r.add(new Row("offline", "Mapa sin internet").icon(Icons.SAVE).value(job != null && jobZone != null ? job.percent() + " %" : zones.isEmpty() ? "Sin guardar" : zones.size() == 1 ? zones.get(0).name : zones.size() + " zonas"));
             r.add(new Row("traffic", "Avisos de tráfico").sub("Cortes, accidentes y retenciones de la DGT").icon(Icons.WARN).type(Row.SWITCH).on(prefs.b("traffic", true)));
             r.add(new Row("tilt", "Mapa inclinado").sub("Al seguir una ruta, como si miraras la carretera").icon(Icons.COMPASS).type(Row.SWITCH).on(prefs.b("tilt", true)));
+            r.add(new Row("motion", "Animaciones").sub("Al abrir y cambiar de sitio. Quítalas si va a tirones").icon(Icons.SPLIT).type(Row.SWITCH).on(moves()));
             String th = prefs.s("theme", "auto");
             r.add(new Row("theme", "Colores").icon(Icons.SUN).value(th.equals("auto") ? "Según la hora" : th.equals("dark") ? "Siempre noche" : "Siempre día"));
             r.add(new Row("pickSize", "Tamaño de música y mapa").icon(Icons.SPLIT).value(Layout.NAMES[split()]));
@@ -1808,7 +1840,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void tidyPage(List<Row> r) {
         m.pageTitle = "Optimizar la pantalla";
         r.add(new Row("", "Rendimiento").type(Row.HEADER));
-        r.add(new Row("light", "Modo ligero").sub("El mapa va plano y se mueve menos fino").icon(Icons.MAP).type(Row.SWITCH).on(prefs.b("light", false)));
+        r.add(new Row("light", "Modo ligero").sub("Mapa plano, menos fino y sin animaciones").icon(Icons.MAP).type(Row.SWITCH).on(prefs.b("light", false)));
         float an = Settings.Global.getFloat(c.getContentResolver(), Settings.Global.TRANSITION_ANIMATION_SCALE, 1);
         r.add(new Row("anim", "Animaciones de Android").sub(an > 0.5f ? "Más cortas, y las apps parecen abrirse antes" : "Ya están acortadas").icon(an > 0.5f ? Icons.CLOCK : Icons.CHECK).value(an == 0 ? "Quitadas" : an > 0.5f ? "Normales" : "Cortas"));
         Tidy.Report t = report;
@@ -1920,10 +1952,17 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             back();
             return;
         }
+        if (k.equals("motion")) {
+            if (prefs.b("light", false)) { toast("Con el modo ligero no hay animaciones"); return; }
+            prefs.set("motion", !prefs.b("motion", true));
+            if (ui != null) ui.moves = moves();
+            rebuild();
+            return;
+        }
         if (k.equals("light")) {
             boolean on = !prefs.b("light", false);
             prefs.set("light", on);
-            if (ui != null) { ui.map.light = on; if (ui.map.follow) ui.map.recenter(); }
+            if (ui != null) { ui.map.light = on; ui.moves = moves(); if (ui.map.follow) ui.map.recenter(); }
             rebuild();
             return;
         }

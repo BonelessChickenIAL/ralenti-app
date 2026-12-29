@@ -45,6 +45,8 @@ Si YouTube Music no responde a la primera, se abre su pantalla unos segundos y R
 
 - **Tus listas:** toca el nombre de la fuente, arriba, y luego YouTube Music.
 - **Las canciones:** toca la carátula. Toca una para saltar a ella.
+- **Aleatorio:** toca las flechas cruzadas, sobre la carátula. En blanco, está puesto.
+- **La siguiente:** mantén pulsada la carátula. Toca el aviso para pasar a ella.
 - **Traer una lista tuya:** en YouTube Music, ábrela, toca **Compartir** y elige **Guardar en Ralentí**.
 
 Ralentí solo puede enseñar lo que la app le deja ver. Si no enseña las canciones, y la lista es pública y la pusiste desde aquí, las busca en internet.
@@ -101,6 +103,12 @@ La primera vez, Android 8 y posteriores piden permiso para que Ralentí instale 
 
 Un punto en **Ajustes** avisa de que hay versión nueva. No se instala nada si no lo tocas tú.
 
+## Cambiar de lado
+
+![Mapa a la izquierda y música a la derecha](img/g-cambio.png)
+
+Toca las **dos flechas**, bajo el reloj, para pasar el mapa a la izquierda y la música a la derecha. Vuelve a tocarlas para dejarlo como estaba. Con la pantalla en vertical, el botón no sale.
+
 ## Optimizar la pantalla
 
 ![Optimizar la pantalla](img/g-optimizar.png)
@@ -108,6 +116,7 @@ Un punto en **Ajustes** avisa de que hay versión nueva. No se instala nada si n
 Está al final de **Ajustes**.
 
 - **Modo ligero:** el mapa va plano y se redibuja como mucho la mitad de veces. Úsalo si el mapa va a tirones.
+- **Animaciones de Ralentí:** se quitan aparte, en **Ajustes → Pantalla y mapa → Animaciones**. El modo ligero también las quita.
 - **Animaciones de Android:** te lleva a donde se acortan. No cambia la velocidad real, pero las apps parecen abrirse antes.
 - **Espacio libre:** avisa si queda poco.
 - **Tus apps:** separa las que podrías quitar, las que decides tú y las que es mejor no tocar. Al tocar una, Android pregunta antes de quitarla.

@@ -253,6 +253,24 @@ public final class Player implements MediaPlayer.OnPreparedListener, MediaPlayer
 
     public void next() { if (mode == LOCAL && order.length > 0) { at = (at + 1) % order.length; seekTo = 0; load(); } }
 
+    public boolean mixed() { return prefs.b("shuffle", false); }
+
+    /** Cambia el orden de lo que queda sin cortar lo que suena. */
+    public void mix(boolean on) {
+        if (mode != LOCAL || order.length == 0) return;
+        prefs.set("shuffle", on);
+        int now = order[at];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        at = now;
+        if (!on) return;
+        Random r = new Random();
+        for (int i = order.length - 1; i > 0; i--) { int k = r.nextInt(i + 1), t = order[i]; order[i] = order[k]; order[k] = t; }
+        for (int i = 0; i < order.length; i++) if (order[i] == now) { order[i] = order[0]; order[0] = now; break; }
+        at = 0;
+    }
+
+    public Track after() { return mode == LOCAL && order.length > 1 ? queue.get(order[(at + 1) % order.length]) : null; }
+
     /** Canción de la cola que suena, y saltar a otra sin cambiar el orden. */
     public int track() { return mode == LOCAL && at < order.length ? order[at] : -1; }
 

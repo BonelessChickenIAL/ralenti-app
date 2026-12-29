@@ -186,6 +186,50 @@ public final class Hub implements MediaSessionManager.OnActiveSessionsChangedLis
         return s == null ? -1 : s.getActiveQueueItemId();
     }
 
+    // ---- aleatorio ----
+    private static final String MODE = "android.support.v4.media.session.action.SET_SHUFFLE_MODE", MODE_ARG = "android.support.v4.media.session.action.ARGUMENT_SHUFFLE_MODE";
+    private String mixPkg = "";
+    private boolean mixOn;
+
+    /** Botón de aleatorio que la propia app ofrece a los coches, o null. */
+    private static PlaybackState.CustomAction mixer(MediaController k) {
+        PlaybackState s = k.getPlaybackState();
+        if (s != null && s.getCustomActions() != null) for (PlaybackState.CustomAction a : s.getCustomActions()) {
+            String t = (a.getAction() + " " + a.getName()).toLowerCase(java.util.Locale.ROOT);
+            if (t.contains("shuffle") || t.contains("aleator")) return a;
+        }
+        return null;
+    }
+
+    /** Android no dice si otra app va en aleatorio: se recuerda lo último que se le pidió desde aquí. */
+    public void mix() {
+        if (ownLast) { own.mix(!own.mixed()); publish(); return; }
+        if (cur == null) return;
+        boolean on = !(mixPkg.equals(cur.getPackageName()) && mixOn);
+        PlaybackState.CustomAction a = Apps.isYtm(cur.getPackageName()) ? null : mixer(cur);
+        if (a != null) cur.getTransportControls().sendCustomAction(a, null);
+        else {
+            android.os.Bundle b = new android.os.Bundle();
+            b.putInt(MODE_ARG, on ? 1 : 0);
+            cur.getTransportControls().sendCustomAction(MODE, b);
+        }
+        mixPkg = cur.getPackageName();
+        mixOn = on;
+        publish();
+    }
+
+    /** {título, artista} de la siguiente, o null si la app no lo dice. */
+    public String[] after() {
+        if (ownLast) { Player.Track t = own.after(); return t == null ? null : new String[]{t.title, t.artist}; }
+        List<MediaSession.QueueItem> l = songs();
+        long now = songNow();
+        for (int i = 0; i + 1 < l.size(); i++) if (l.get(i).getQueueId() == now) {
+            android.media.MediaDescription d = l.get(i + 1).getDescription();
+            return d == null || d.getTitle() == null ? null : new String[]{d.getTitle().toString(), d.getSubtitle() == null ? "" : d.getSubtitle().toString()};
+        }
+        return null;
+    }
+
     public void jump(long id) { if (!ownLast && cur != null) cur.getTransportControls().skipToQueueItem(id); }
 
     public MediaController of(String pkg) {
@@ -280,6 +324,8 @@ public final class Hub implements MediaSessionManager.OnActiveSessionsChangedLis
         else if (own.playing || own.busy) ownLast = true;
         else if (ext) ownLast = false;
         m.live = false;
+        m.mixable = ownLast ? own.mode == Player.LOCAL : cur != null && (Apps.isYtm(cur.getPackageName()) || mixer(cur) != null);
+        m.mixed = ownLast ? own.mixed() : cur != null && mixOn && mixPkg.equals(cur.getPackageName());
         m.listed = ownLast ? own.mode == Player.LOCAL : cur != null && (Apps.isYtm(cur.getPackageName()) || !songs().isEmpty());
         m.fm = ownLast && own.mode == Player.FM ? own.fm.khz : 0;
         m.fmFav = m.fm > 0 && own.fm.isFav(m.fm);

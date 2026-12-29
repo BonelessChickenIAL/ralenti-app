@@ -33,7 +33,7 @@ public final class MusicView extends Pane {
             if (d < 8) shown = m.tint; else postInvalidateDelayed(40);
         }
         c.drawColor(shown);
-        if (m.musicMode == Model.LIST) list(c, m); else if (w > h * 1.05f) wide(c, m); else tall(c, m);
+        if (m.musicMode == Model.LIST) list(c, m); else if (w > h * 1.05f && h < 440) wide(c, m); else tall(c, m);
         if (m.playing && m.dur > 0 && m.musicMode == Model.NOW) postInvalidateDelayed(1000);
     }
 
@@ -44,8 +44,10 @@ public final class MusicView extends Pane {
 
     // ---- sonando ----
     private void tall(Canvas c, Model m) {
-        float art = Math.min(w, h - 252);
-        cover(c, m, 0, 0, w, art);
+        // Con el panel ancho la carátula va de fondo, entera, y se funde hacia abajo; si es estrecho, arriba y cuadrada.
+        boolean full = w > h - 252 + 60;
+        float art = full ? h - 238 : Math.min(w, h - 252);
+        if (full && m.art != null) cover(c, m, 0, 0, w, h, 0.3f, 0.56f); else cover(c, m, 0, 0, w, art, 0.52f, 0.81f);
         songs(c, m, 0, 0, w, art);
         source(c, m, 14, 14, w - (m.fm > 0 || m.canTunes ? 84 : 28));
         if (m.fm > 0) star(c, m, w - 38, 38); else tunes(c, m, w - 38, 38);
@@ -67,9 +69,10 @@ public final class MusicView extends Pane {
     private static String blind(Model m) { return m.sounding ? "Sonando en " + m.srcName : m.srcName; }
 
     private void wide(Canvas c, Model m) {
-        float art = Math.min(h, w * 0.4f);
-        cover(c, m, 0, 0, art, h);
-        songs(c, m, 0, 0, art, h);
+        // Panel bajo y ancho (pantalla en vertical): carátula cuadrada y entera a un lado.
+        float sq = Math.min(h - 32, w * 0.42f), top = (h - sq) / 2, art = sq + 16;
+        if (m.art != null) { dialW = 0; image(c, m.art, 16, top, sq, sq, 20); } else cover(c, m, 0, 0, art, h, 0.52f, 0.81f);
+        songs(c, m, 16, top, sq, sq);
         float x = art + 28, ww = w - x - 24, y = Math.max(96, h * 0.36f);
         source(c, m, x - 10, 14, ww + (m.canTunes ? -46 : 10));
         star(c, m, art - 38, 38);
@@ -93,11 +96,26 @@ public final class MusicView extends Pane {
 
     /** Tocar la carátula enseña las canciones de la lista que suena. */
     private void songs(Canvas c, Model m, float x, float y, float ww, float hh) {
-        if (!m.listed || !m.active || m.fm > 0) return;
+        if (!m.active || m.fm > 0) return;
+        if (m.listed) hit(A.COVER, null, x, y, ww, hh);
+        if (m.mixable) {
+            float sx = x + 38, sy = y + hh - 40;
+            dot(c, sx, sy, 24, isPressed(A.SHUFFLE, null) ? 0xE6303A40 : m.mixed ? W : 0xB3101619);
+            icon(c, Icons.SHUFFLE, sx, sy, 22, m.mixed && !isPressed(A.SHUFFLE, null) ? 0xFF101619 : W);
+            hit(A.SHUFFLE, null, x, y + hh - 78, 78, 78);
+        }
+        if (!m.listed) return;
         float cx = x + ww - 38, cy = y + hh - 40;
         dot(c, cx, cy, 24, isPressed(A.COVER, null) ? 0xE6303A40 : 0xB3101619);
         icon(c, Icons.LIST, cx, cy, 23, W);
-        hit(A.COVER, null, x, y, ww, hh);
+        if (m.after.length() == 0) return;
+        // La siguiente, al mantener pulsada la carátula. Tocarla pasa a ella.
+        float top = y + Math.max(80, hh / 2 - 48);
+        box(c, x + 14, top, ww - 28, 96, 20, 0xF0101619);
+        text(c, "A continuación", x + 32, top + 28, 15, true, 0xFFFFD08A, LEFT, ww - 64);
+        text(c, m.after, x + 32, top + 55, 21, true, W, LEFT, ww - 64);
+        text(c, m.afterBy, x + 32, top + 79, 16, false, SOFT, LEFT, ww - 64);
+        hit(A.NEXT, null, x + 14, top, ww - 28, 96);
     }
 
     /** Buscar canciones y listas sin salir de aquí. */
@@ -108,7 +126,8 @@ public final class MusicView extends Pane {
         hit(A.TUNES, null, x - 34, y - 34, 68, 68);
     }
 
-    private void cover(Canvas c, Model m, float x, float y, float ww, float hh) {
+    /** El fundido empieza en la fracción a del alto y ya casi tapa en b. */
+    private void cover(Canvas c, Model m, float x, float y, float ww, float hh, float a, float b) {
         dialW = 0;
         c.save();
         c.clipRect(x, y, x + ww, y + hh);
@@ -117,14 +136,14 @@ public final class MusicView extends Pane {
         else dial(c, m, x, y, ww, hh);
         c.restore();
         if (fade == null || fadeColor != shown || fadeY != y || fadeH != hh) {
-            fade = new LinearGradient(0, y + hh * 0.52f, 0, y + hh, new int[]{shown & 0xFFFFFF, Theme.alpha(shown, 0.62f), shown}, new float[]{0, 0.6f, 1}, Shader.TileMode.CLAMP);
+            fade = new LinearGradient(0, y + hh * a, 0, y + hh, new int[]{shown & 0xFFFFFF, Theme.alpha(shown, 0.66f), shown}, new float[]{0, (b - a) / (1 - a), 1}, Shader.TileMode.CLAMP);
             fadeColor = shown;
             fadeY = y;
             fadeH = hh;
         }
         p.setColor(0xFF000000);
         p.setShader(fade);
-        r.set(x, y + hh * 0.52f, x + ww, y + hh + 1);
+        r.set(x, y + hh * a, x + ww, y + hh + 1);
         c.drawRect(r, p);
         p.setShader(null);
     }
@@ -316,6 +335,16 @@ public final class MusicView extends Pane {
             invalidate();
             return true;
         }
-        return super.onTouchEvent(e);
+        boolean r = super.onTouchEvent(e);
+        if (a == MotionEvent.ACTION_DOWN) { removeCallbacks(hold); if (pressed == A.COVER) postDelayed(hold, 500); }
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || pressed != A.COVER) removeCallbacks(hold);
+        return r;
     }
+
+    private final Runnable hold = new Runnable() { public void run() {
+        if (pressed != A.COVER) return;
+        pressed = 0;                        // al soltar ya no abre la lista
+        host.act(A.UP_NEXT, null);
+        invalidate();
+    } };
 }

@@ -28,6 +28,8 @@ public final class Model {
     public int tint = Theme.tint("ralentí");
     public boolean blind;                   // hay una app elegida, pero falta el permiso para ver qué suena
     public boolean sounding;                // sin ese permiso solo se sabe si se oye algo
+    public boolean mixable, mixed;          // se puede poner en aleatorio, y si lo está (en otras apps, lo último que se pidió)
+    public String after = "", afterBy = ""; // la siguiente canción, mientras se enseña
     public boolean listed;                  // se pueden enseñar las canciones de lo que suena
     public boolean active, playing, busy, stuck, live, canSeek;
     public long dur, pos, posAt;
@@ -41,6 +43,7 @@ public final class Model {
     public int bt = BT_OFF;
     public boolean net;
     public boolean hasAuto;
+    public boolean swap;                    // en horizontal, el mapa a la izquierda y la música a la derecha
     public boolean fresh;                   // hay una versión nueva de Ralentí
 
     // Panel derecho

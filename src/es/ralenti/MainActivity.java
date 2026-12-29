@@ -69,6 +69,18 @@ public final class MainActivity extends Activity {
 
     public void arrange() { if (root != null) root.requestLayout(); }
 
+    /** Animaciones al abrir y cambiar de sitio. Sin ellas todo sale al momento. */
+    public boolean moves = true;
+
+    /** Entrada corta de un panel, desde un poco más abajo si dy > 0. */
+    public void enter(View v, float from, float dy) {
+        v.animate().cancel();
+        if (!moves || root == null || root.getWidth() == 0) { v.setAlpha(1); v.setTranslationY(0); return; }
+        v.setAlpha(from);
+        v.setTranslationY(dy * Layout.unit(root.getWidth(), root.getHeight()));
+        v.animate().alpha(1).translationY(0).setDuration(190).setInterpolator(new android.view.animation.DecelerateInterpolator(1.6f)).withLayer().start();
+    }
+
     /** Cambia el reparto entre música y mapa con una transición corta. */
     public void split(int s) {
         size = s;
@@ -147,6 +159,7 @@ public final class MainActivity extends Activity {
 
         void glide() {
             if (getWidth() == 0) return;
+            if (!moves) { removeCallbacks(this); mus = -1; t0 = 0; requestLayout(); map.resized(); return; }
             from = mus >= 0 ? mus : getHeight() > getWidth() ? music.getHeight() : music.getWidth();
             mus = from;
             t0 = SystemClock.uptimeMillis();
@@ -166,7 +179,7 @@ public final class MainActivity extends Activity {
             int w = MeasureSpec.getSize(a), h = MeasureSpec.getSize(b);
             float u = Layout.unit(w, h);
             rail.u = music.u = map.u = stage.u = grip.u = u;
-            int[] l = Layout.of(w, h, u, music(w, h, u));
+            int[] l = Layout.of(w, h, u, music(w, h, u), App.ctl().model().swap);
             size(rail, l[2], l[3]);
             size(music, l[6], l[7]);
             size(map, l[10], l[11]);
@@ -182,13 +195,13 @@ public final class MainActivity extends Activity {
         @Override protected void onLayout(boolean ch, int a, int b, int c, int d) {
             int w = c - a, h = d - b;
             float u = Layout.unit(w, h);
-            int[] l = Layout.of(w, h, u, music(w, h, u));
+            int[] l = Layout.of(w, h, u, music(w, h, u), App.ctl().model().swap);
             rail.layout(l[0], l[1], l[0] + l[2], l[1] + l[3]);
             music.layout(l[4], l[5], l[4] + l[6], l[5] + l[7]);
             map.layout(l[8], l[9], l[8] + l[10], l[9] + l[11]);
             stage.layout(l[8], l[9], l[8] + l[10], l[9] + l[11]);
             int gw = grip.getMeasuredWidth(), gh = grip.getMeasuredHeight();
-            int gx = h > w ? (w - gw) / 2 : l[8] - gw / 2, gy = h > w ? l[5] - gh / 2 : (h - gh) / 2;
+            int gx = h > w ? (w - gw) / 2 : Math.max(l[4], l[8]) - gw / 2, gy = h > w ? l[5] - gh / 2 : (h - gh) / 2;
             grip.layout(gx, gy, gx + gw, gy + gh);
         }
     }

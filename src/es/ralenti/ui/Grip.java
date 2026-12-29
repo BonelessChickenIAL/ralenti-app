@@ -23,13 +23,13 @@ public final class Grip extends Pane {
         float a = on ? 7 : 5, b = on ? 72 : 56;
         // La raya queda del lado de la música, que siempre es oscuro.
         if (tallScreen) box(c, w / 2 - b / 2, h / 2 + 7 - a / 2, b, a, a / 2, on ? 0xFFFFFFFF : 0x8CFFFFFF);
-        else box(c, w / 2 - 7 - a / 2, h / 2 - b / 2, a, b, a / 2, on ? 0xFFFFFFFF : 0x8CFFFFFF);
+        else box(c, w / 2 + (host.model().swap ? 7 : -7) - a / 2, h / 2 - b / 2, a, b, a / 2, on ? 0xFFFFFFFF : 0x8CFFFFFF);
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         // El tirador se mueve con el dedo: hay que medir respecto a la pantalla, no respecto a él.
         boolean tallScreen = getWidth() > getHeight();
-        float x = e.getX() + getLeft(), y = e.getY() + getTop(), d = tallScreen ? y0 - y : x - x0;
+        float x = e.getX() + getLeft(), y = e.getY() + getTop(), d = tallScreen ? y0 - y : host.model().swap ? x0 - x : x - x0;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 x0 = x;
