@@ -29,7 +29,24 @@ import es.ralenti.Prefs;
 /** Reproductor propio: emisoras por internet, la antena FM y música guardada en el aparato, USB o tarjeta. */
 public final class Player implements MediaPlayer.OnPreparedListener, MediaPlayer.OnErrorListener,
         MediaPlayer.OnCompletionListener, MediaPlayer.OnInfoListener, AudioManager.OnAudioFocusChangeListener {
-    public static final class Track { public String path, title, artist; public long dur; }
+    public static final class Track {
+        public String path, title, artist;
+        public long dur;
+
+        /** Carpeta en la que está, sin el punto de montaje: el USB puede cambiar de sitio de un arranque a otro. */
+        public String dir() {
+            int k = path.lastIndexOf('/');
+            String d = k < 0 ? "" : path.substring(0, k);
+            String in = d.replaceFirst("^/storage/emulated/[0-9]+|^/sdcard|^/storage/sdcard0", "");
+            if (!in.equals(d)) return "i:" + in;
+            return "u:" + d.replaceFirst("^/mnt/media_rw/[^/]+|^/storage/[^/]+|^/mnt/[^/]+", "");
+        }
+    }
+
+    public static String dirName(String id) {
+        if (id.length() <= 2) return id.startsWith("i") ? "Sueltas en la pantalla" : "Sueltas en el USB";
+        return id.substring(id.lastIndexOf('/') + 1);
+    }
 
     public interface Listener { void onPlayer(); }
 
@@ -123,7 +140,9 @@ public final class Player implements MediaPlayer.OnPreparedListener, MediaPlayer
         if (start < 0) {
             shuffle = prefs.b("shuffle", false);
             String p = prefs.s("track", "");
-            for (int i = 0; i < l.size(); i++) if (l.get(i).path.equals(p)) { at = i; seekTo = prefs.i("trackPos", 0); }
+            boolean found = false;
+            for (int i = 0; i < l.size(); i++) if (l.get(i).path.equals(p)) { at = i; seekTo = prefs.i("trackPos", 0); found = true; }
+            if (!found) start = 0;           // en otra carpeta: empieza de cero, y en aleatorio por cualquiera
         }
         prefs.set("shuffle", shuffle);
         if (shuffle) {

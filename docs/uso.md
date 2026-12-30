@@ -51,6 +51,14 @@ Si YouTube Music no responde a la primera, se abre su pantalla unos segundos y R
 
 Ralentí solo puede enseñar lo que la app le deja ver. Si no enseña las canciones, y la lista es pública y la pusiste desde aquí, las busca en internet.
 
+### Música de un USB
+
+![Carpetas de Mi música](img/g-carpetas.png)
+
+En **Mi música** salen las carpetas del USB y de la pantalla. Toca una para ver sus canciones, o **Mezclar todas** para ponerlas en aleatorio. Al acabar una canción sigue dentro de la misma carpeta.
+
+La **estrella** marca la carpeta que suena cuando el coche arranca con Mi música. Si no hay ninguna marcada, sigue con la última.
+
 La radio FM tiene [su propia página](radio-fm.md).
 
 ## Rutas

@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -286,7 +287,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             case A.TUNES: openTunes(); break;
             case A.SHUFFLE: hub.mix(); break;
             case A.UP_NEXT: upNext(); break;
-            case A.COVER: openList(hub.ownActive() ? "local" : "queue"); break;
+            case A.COVER: if (hub.ownActive()) { dir = prefs.s("dirLast", ""); openList("dir"); } else openList("queue"); break;
             case A.HIT: hit((Ytm.Hit) arg); break;
             case A.HIT_FAV: tunes.favourite((Ytm.Hit) arg); break;
             case A.HIT_KIND: tunes.kind((Integer) arg); break;
@@ -534,13 +535,66 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             Fm f = player.fm;
             if (f.khz > 0) tuneFm(f.khz); else if (!f.list.isEmpty()) tuneFm(f.list.get(0).khz); else if (!auto) openList("fm");
         } else if (key.equals("local")) {
-            loadSongs(new Runnable() { public void run() {
-                if (id != starting) return;
-                if (songs.isEmpty()) { if (!auto) openList("local"); } else { car.speakers(); pauseOthers(); player.playLocal(songs, -1, false); }
-            } });
+            localPlay(id, auto, 0);
         } else if (key.equals("phone")) {
             phonePlay(id, auto ? 20 : 4);
         } else if (key.startsWith("app:")) app(key.substring(4), auto, id);
+    }
+
+    // ==== carpetas de Mi música ====
+    private String dir = "";                // la que se está viendo; vacía, todas
+
+    private List<Player.Track> in(String d) {
+        if (d.length() == 0) return songs;
+        List<Player.Track> l = new ArrayList<Player.Track>();
+        for (Player.Track t : songs) if (t.dir().equals(d)) l.add(t);
+        return l;
+    }
+
+    private List<String> dirs() {
+        List<String> l = new ArrayList<String>(new java.util.LinkedHashSet<String>(dirCount().keySet()));
+        final java.text.Collator col = java.text.Collator.getInstance(new Locale("es"));
+        Collections.sort(l, new java.util.Comparator<String>() { public int compare(String a, String b) {
+            int k = col.compare(Player.dirName(a), Player.dirName(b));
+            return k != 0 ? k : a.compareTo(b);
+        } });
+        return l;
+    }
+
+    private java.util.Map<String, Integer> dirCount() {
+        java.util.Map<String, Integer> n = new java.util.HashMap<String, Integer>();
+        for (Player.Track t : songs) { String d = t.dir(); Integer k = n.get(d); n.put(d, k == null ? 1 : k + 1); }
+        return n;
+    }
+
+    /** Al arrancar suena la carpeta por defecto; sin ella, la última. El USB tarda en leerse: se espera hasta dos minutos. */
+    private void localPlay(final int id, final boolean auto, final int n) {
+        loadSongs(new Runnable() { public void run() {
+            if (id != starting) return;
+            String d = prefs.s("dirMain", "");
+            if (d.length() == 0) d = prefs.s("dirLast", "");
+            List<Player.Track> l = in(d);
+            // Si falta la última canción puede ser que el USB aún no esté: medio minuto de margen antes de poner otra cosa.
+            boolean late = auto && n < 6 && d.length() == 0 && prefs.s("track", "").length() > 0;
+            if (late) for (Player.Track t : l) if (t.path.equals(prefs.s("track", ""))) { late = false; break; }
+            if (!late && !l.isEmpty() && new java.io.File(l.get(0).path).exists()) { local(l, d, -1, false); return; }
+            if (!auto) { openList("local"); return; }
+            if (n < 24) App.ui.postDelayed(new Runnable() { public void run() { if (id == starting) localPlay(id, true, n + 1); } }, 5000);
+        } });
+    }
+
+    private void local(List<Player.Track> l, String d, int start, boolean mix) {
+        prefs.set("dirLast", d);
+        car.speakers();
+        pauseOthers();
+        player.playLocal(l, start, mix);
+    }
+
+    private void localRows(List<Row> r, String d) {
+        List<Player.Track> l = in(d);
+        r.add(new Row("shuffle", "Reproducir en aleatorio").sub(l.size() + (l.size() == 1 ? " canción" : " canciones")).icon(Icons.SHUFFLE));
+        boolean mine = player.mode == Player.LOCAL && hub.ownActive();
+        for (int i = 0; i < l.size() && i < 1500; i++) r.add(new Row("song", l.get(i).title).sub(l.get(i).artist).on(mine && l.get(i).path.equals(player.url)).arg(i));
     }
 
     private void phonePlay(final int id, final int tries) {
@@ -654,7 +708,8 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
     private void musicBack() {
         if (list.equals("ytm")) openList("sources");
         else if (list.equals("fm")) { boolean s = fromSources; openList("radio"); fromSources = s; }
-        else if (list.equals("local") || list.equals("radio") && fromSources) openList("sources");
+        else if (list.equals("dir") && dirCount().size() > 1) openList("local");
+        else if (list.equals("dir") || list.equals("local") || list.equals("radio") && fromSources) openList("sources");
         else { m.musicMode = Model.NOW; list = ""; music(); }
     }
 
@@ -666,11 +721,11 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         m.musicMode = Model.LIST;
         if (ui != null) { ui.music.resetScroll(); ui.enter(ui.music, 0.35f, 0); }
         if (l.equals("radio") && (radio.all.isEmpty() || radio.failed)) radio.load();
-        if (l.equals("local")) loadSongs(null);
+        if (l.equals("local") || l.equals("dir")) loadSongs(null);
         if (l.equals("ytm")) tunes.library();
         if (l.equals("queue")) { tracks = null; tracksWhy = ""; tracks(); }
         fill();
-        if (ui != null) for (int i = 0; i < m.musicRows.size(); i++) if (m.musicRows.get(i).on && (l.equals("queue") || l.equals("local"))) { ui.music.show(i); break; }
+        if (ui != null) for (int i = 0; i < m.musicRows.size(); i++) if (m.musicRows.get(i).on && (l.equals("queue") || l.equals("dir"))) { ui.music.show(i); break; }
     }
 
     private void fill() {
@@ -734,10 +789,20 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             m.musicTitle = "Mi música";
             if (songs.isEmpty()) r.add(new Row("", "No hay canciones. Copia archivos MP3 en un USB o en la carpeta Music de la pantalla y vuelve a entrar.").type(Row.NOTE));
             else {
-                r.add(new Row("shuffle", "Reproducir en aleatorio").sub(songs.size() + (songs.size() == 1 ? " canción" : " canciones")).icon(Icons.SHUFFLE));
-                boolean mine = player.mode == Player.LOCAL && hub.ownActive();
-                for (int i = 0; i < songs.size() && i < 1500; i++) r.add(new Row("song", songs.get(i).title).sub(songs.get(i).artist).on(mine && songs.get(i).path.equals(player.url)).arg(i));
+                java.util.Map<String, Integer> n = dirCount();
+                if (n.size() < 2) { dir = ""; localRows(r, ""); }
+                else {
+                    boolean mine = player.mode == Player.LOCAL && hub.ownActive();
+                    String main = prefs.s("dirMain", ""), now = prefs.s("dirLast", "");
+                    r.add(new Row("mixall", "Mezclar todas").sub(songs.size() + " canciones de " + n.size() + " carpetas" + (mine && now.length() == 0 ? " · Sonando" : "")).icon(Icons.SHUFFLE));
+                    r.add(new Row("", "Carpetas").type(Row.HEADER));
+                    for (String d : dirs()) r.add(new Row("dir", Player.dirName(d)).sub(n.get(d) + (n.get(d) == 1 ? " canción" : " canciones") + (mine && now.equals(d) ? " · Sonando" : "") + (main.equals(d) ? " · Por defecto" : "")).icon(Icons.FOLDER).side(Icons.STAR).on(main.equals(d)).arg(d));
+                    r.add(new Row("", main.length() == 0 ? "Toca una estrella para elegir la carpeta que suena cuando el coche arranca con Mi música." : "Cuando el coche arranca con Mi música, suena la de la estrella. Quítala para seguir con la última.").type(Row.NOTE));
+                }
             }
+        } else if (list.equals("dir")) {
+            m.musicTitle = dir.length() == 0 ? "Mi música" : Player.dirName(dir);
+            localRows(r, dir);
         }
         m.musicRows = r;
         music();
@@ -856,7 +921,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
             final List<Player.Track> l = Player.library(c);
             App.ui.post(new Runnable() { public void run() {
                 songs = l;
-                if (list.equals("local")) fill();
+                if (list.equals("local") || list.equals("dir")) fill();
                 if (then != null) then.run();
             } });
         } });
@@ -873,8 +938,10 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         else if (q.key.equals("fmscan")) { pick(); m.note = ""; pauseOthers(); player.scanFm(); }
         else if (q.key.equals("fmstop")) player.fm.stopScan();
         else if (q.key.equals("st")) { station((Radio.Station) q.arg); now(); }
-        else if (q.key.equals("song")) { pick(); car.speakers(); pauseOthers(); player.playLocal(songs, (Integer) q.arg, prefs.b("shuffle", false)); now(); }
-        else if (q.key.equals("shuffle")) { pick(); car.speakers(); pauseOthers(); player.playLocal(songs, 0, true); now(); }
+        else if (q.key.equals("song")) { pick(); local(in(dir), dir, (Integer) q.arg, prefs.b("shuffle", false)); now(); }
+        else if (q.key.equals("shuffle")) { pick(); local(in(dir), dir, 0, true); now(); }
+        else if (q.key.equals("mixall")) { pick(); local(songs, "", 0, true); now(); }
+        else if (q.key.equals("dir")) { dir = (String) q.arg; openList("dir"); }
         else if (q.key.equals("tune")) hit((Ytm.Hit) q.arg);
         else if (q.key.equals("queued")) { now(); jump((android.media.session.MediaSession.QueueItem) q.arg); }
         else if (q.key.startsWith("open:")) { pick(); now(); Apps.open(c, q.key.substring(5)); }
@@ -892,6 +959,7 @@ public final class Controller implements Host, Player.Listener, Hub.Listener, Ra
         else if (q.key.equals("fms")) player.fm.toggleFav(((Fm.Station) q.arg).khz);
         else if (q.key.equals("fmlist") || q.key.equals("tunes") || q.key.equals("ytm")) musicRow(q);
         else if (q.key.equals("fm")) musicRow(q);
+        else if (q.key.equals("dir")) { prefs.set("dirMain", q.on ? "" : (String) q.arg); fill(); }
         else if (q.key.startsWith("app:")) { pick(); now(); Apps.open(c, q.key.substring(4)); }
     }
 

@@ -1,5 +1,9 @@
 # Cambios
 
+## 1.14
+- **Carpetas en Mi música:** elige una, mézclalas todas o marca con la estrella la que suena por defecto.
+- Al arrancar, si el USB tarda en leerse, Ralentí lo espera hasta dos minutos.
+
 ## 1.13
 - **Cambiar de lado:** el botón de las dos flechas, bajo el reloj, pasa el mapa a la izquierda y la música a la derecha. Se recuerda al apagar.
 - **Aleatorio:** botón sobre la carátula, para YouTube Music, tu música y las apps que lo permiten.

@@ -64,7 +64,7 @@ public final class Http {
 
     /** Página pública del proyecto, «usuario/repositorio». Vacía si se compila por libre. */
     public static final String REPO = "BonelessChickenIAL/ralenti-app";
-    private static final String AGENT = "Ralenti/1.13 (launcher de coche para Android" + (REPO.length() > 0 ? "; https://github.com/" + REPO : "") + ")";
+    private static final String AGENT = "Ralenti/1.14 (launcher de coche para Android" + (REPO.length() > 0 ? "; https://github.com/" + REPO : "") + ")";
 
     /**
      * Servicios que se han apagado desde la página del proyecto (apagados.txt, un servidor por línea).

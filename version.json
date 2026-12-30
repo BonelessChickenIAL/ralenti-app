@@ -1,9 +1,9 @@
 {
- "code": 17,
- "name": "1.13",
- "sha256": "7cfb713fb46930e1f34c84c925767137a14b2aa740253762357783ceb367ab7e",
- "size": 1288084,
+ "code": 18,
+ "name": "1.14",
+ "sha256": "9308cd7a25c17153871db886a87d7fdb83f51b55af36f8741afdfaf003aeb375",
+ "size": 1292180,
  "minSdk": 21,
- "apk": "descargas/Ralenti-1.13.apk",
- "notes": "Aleatorio, siguiente canción, cambiar de lado y animaciones"
+ "apk": "descargas/Ralenti-1.14.apk",
+ "notes": "Carpetas en Mi música: elegir, mezclar o una por defecto"
 }
